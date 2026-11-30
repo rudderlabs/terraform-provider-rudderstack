@@ -22,6 +22,7 @@ var postgresTestConfigs = []c.TestConfig{
 			`,
 		APICreate: `{
 				"allowUsersContextTraits": false,
+				"underscoreDivideNumbers": false,
 				"host": "test-host",
 				"database": "test-database",
 				"user": "test-user",
@@ -122,6 +123,7 @@ var postgresTestConfigs = []c.TestConfig{
 			`,
 		APIUpdate: `{
 				"allowUsersContextTraits": false,
+				"underscoreDivideNumbers": false,
 				"host": "test-host",
 				"database": "test-database",
 				"user": "test-user",

@@ -170,6 +170,7 @@ Optional:
 Read-Only:
 
 - `allow_users_context_traits` (Boolean) Internal immutable setting returned by RudderStack; preserved during updates.
+- `underscore_divide_numbers` (Boolean) Internal immutable setting returned by RudderStack; preserved during updates.
 
 <a id="nestedblock--config--sync"></a>
 ### Nested Schema for `config.sync`

@@ -12,6 +12,7 @@ func init() {
 
 	properties := []c.ConfigProperty{
 		c.SimpleWithDefault("allowUsersContextTraits", "allow_users_context_traits", false),
+		c.SimpleWithDefault("underscoreDivideNumbers", "underscore_divide_numbers", false),
 		c.Simple("bucketName", "bucket_name"),
 		c.Simple("namespace", "namespace", c.SkipZeroValue),
 		c.Simple("prefix", "prefix", c.SkipZeroValue),
@@ -34,6 +35,11 @@ func init() {
 
 	schema := map[string]*schema.Schema{
 		"allow_users_context_traits": {
+			Type:        schema.TypeBool,
+			Computed:    true,
+			Description: "Internal immutable setting returned by RudderStack; preserved during updates.",
+		},
+		"underscore_divide_numbers": {
 			Type:        schema.TypeBool,
 			Computed:    true,
 			Description: "Internal immutable setting returned by RudderStack; preserved during updates.",
