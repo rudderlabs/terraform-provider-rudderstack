@@ -35,6 +35,16 @@ var customerioTestConfigs = []c.TestConfig{
 					web = true
 				}
 
+				sdk_version {
+					web = "v2"
+				}
+				write_key {
+					web = "web-write-key"
+				}
+				anonymous_in_app {
+					web = true
+				}
+
 				data_use_in_app {
 					web = true
 				}
@@ -73,6 +83,9 @@ var customerioTestConfigs = []c.TestConfig{
 				"sendPageNameInSDK": {
 					"web": true
 				},
+				"sdkVersion": {"web": "v2"},
+				"writeKey": {"web": "web-write-key"},
+				"anonymousInApp": {"web": true},
 				"dataUseInApp": {
 					"web": true
 				},
@@ -410,7 +423,9 @@ func TestDestinationResourceCustomerIO(t *testing.T) {
 	cmt.AssertDestination(t, "customerio", customerioTestConfigs)
 }
 
-func TestDestinationResourceCustomerIOApiVersionDefault(t *testing.T) {
+// The omitted sdk_version block must not send an empty sdkVersion.web; the
+// exact JSON fixture also guards the existing cloud API version default.
+func TestDestinationResourceCustomerIOApiVersionDefaultAndOmittedSDKVersion(t *testing.T) {
 	cmt.AssertDestination(t, "customerio", []c.TestConfig{
 		{
 			TerraformCreate: `
@@ -464,6 +479,31 @@ func TestDestinationResourceCustomerIOApiVersionV1Override(t *testing.T) {
 			}`,
 		},
 	})
+}
+
+func TestDestinationResourceCustomerIOWebDeviceV2Only(t *testing.T) {
+	terraformConfig := `
+			connection_mode { web = "device" }
+			sdk_version { web = "v2" }
+			write_key { web = "web-write-key" }
+			anonymous_in_app { web = false }
+			user_id_identifier_type = "id"
+	`
+	apiConfig := `{
+			"connectionMode": {"web": "device"},
+			"sdkVersion": {"web": "v2"},
+			"writeKey": {"web": "web-write-key"},
+			"anonymousInApp": {"web": false},
+			"userIdIdentifierType": "id",
+			"apiVersion": "v2",
+			"datacenter": "US"
+	}`
+	cmt.AssertDestination(t, "customerio", []c.TestConfig{{
+		TerraformCreate: terraformConfig,
+		APICreate:       apiConfig,
+		TerraformUpdate: terraformConfig,
+		APIUpdate:       apiConfig,
+	}})
 }
 
 func TestAccDestinationCustomerIO(t *testing.T) {

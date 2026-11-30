@@ -78,6 +78,12 @@ variable "customerio_site_id" {
   sensitive   = true
 }
 
+variable "customerio_write_key" {
+  description = "Customer.io Data Pipelines write key for web device SDK v2."
+  type        = string
+  default     = ""
+}
+
 variable "customerio_api_key" {
   description = "Customer.io API key."
   type        = string

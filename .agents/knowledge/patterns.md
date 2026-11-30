@@ -77,3 +77,8 @@
 - `internal/testutil/acc/oauth_destinations.go::resolveOAuthAccountID` chooses deterministically: oldest non-nil `CreatedAt` first, then account ID as the tiebreaker. Plan-only runs retain the literal `__ACCOUNT_ID__` and perform no account lookup.
 - `internal/testutil/acc/oauth_destinations.go::substituteAccountID` copies the shared `[]configs.TestConfig` before replacing the placeholder in all four Terraform/API create/update strings, preserving exact fixture equality for `internal/testutil/cm/destinations.go` unit tests.
 - `internal/testutil/acc/oauth_destinations.go::AccAssertOAuthDestination` delegates directly to `AccAssertDestination` when `TF_ACC` is unset so ordinary `go test` retains the Terraform SDK's standard acceptance-test skip; `PlanOnly()` remains the only full-versus-plan-only mode predicate.
+
+## RUD-3562 — Customer.io conditional plan validation
+
+- `rudderstack/integrations/destinations/destination_customerio.go::validateCustomerIOConfigDiff` counts only nonempty decoded `connection_mode` source entries when testing web-device-only conditions: Terraform SDK decoded optional block maps include empty entries. Optional `site_id` and `api_key` use `c.SkipZeroValue` so absent credentials are omitted from API payloads rather than sent as empty strings.
+- For Customer.io conditional requirements, `ResourceDiff.Get("config.0")` decodes unknown nested strings as empty. Check `ResourceDiff.NewValueKnown` for `site_id`, `api_key`, `write_key.0.web`, and SDK/connection-mode conditions; an unknown parent block can be flagged unknown even with a known sibling, so combine leaf knownness with decoded block presence. Defer unresolved requirements without suppressing errors for known-empty required fields.

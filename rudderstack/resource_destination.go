@@ -36,12 +36,14 @@ func resourceDestinationCustomizeDiff(cm configs.ConfigMeta) schema.CustomizeDif
 			return nil
 		}
 
-		consentManagement := d.Get("config.0.consent_management.0")
-		if consentManagement == nil {
-			return nil
+		if err := destinations.ValidateConsentManagementUniqueProviders(d.Get("config.0.consent_management.0")); err != nil {
+			return err
 		}
 
-		return destinations.ValidateConsentManagementUniqueProviders(consentManagement)
+		if cm.ValidateConfigDiff != nil {
+			return cm.ValidateConfigDiff(d.Get("config.0"), d.NewValueKnown)
+		}
+		return nil
 	}
 }
 

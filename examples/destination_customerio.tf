@@ -4,6 +4,8 @@ resource "rudderstack_destination_customerio" "example" {
   config {
     site_id = "customer io site id"
     api_key = "customer io api key"
+    # Omit both for web-device-v2-only; web-device-v1-only still needs site_id, but not api_key.
+    # Any additional connection mode requires both.
 
     # device_token_event_name = ""
 
@@ -30,9 +32,19 @@ resource "rudderstack_destination_customerio" "example" {
     #   web = true
     # }
 
-    # data_use_in_app {
-    #   web = false
+    # sdk_version {
+    #   web = "v2" # v1 loads the legacy snippet; v2 loads the Data Pipelines JavaScript client.
     # }
+    # write_key {
+    #   web = "customer io data pipelines write key" # Required for web device mode with SDK v2; find it under Data Pipelines > Connections > Sources.
+    # }
+    # anonymous_in_app {
+    #   web = true # v2: show in-app messages to unidentified visitors.
+    # }
+    # data_use_in_app {
+    #   web = false # v1 equivalent of anonymous_in_app.
+    # }
+    # Switching an existing destination from SDK v1 to v2 can change where web events land.
 
     # auto_track_device_attributes {
     #   android = true

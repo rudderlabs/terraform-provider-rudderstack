@@ -1,6 +1,8 @@
 package destinations
 
 import (
+	"fmt"
+
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
@@ -11,8 +13,8 @@ func init() {
 	commonProperties, commonSchema := GetCommonConfigMeta(supportedSourceTypes)
 
 	properties := []c.ConfigProperty{
-		c.Simple("siteID", "site_id"),
-		c.Simple("apiKey", "api_key"),
+		c.Simple("siteID", "site_id", c.SkipZeroValue),
+		c.Simple("apiKey", "api_key", c.SkipZeroValue),
 		c.Simple("apiVersion", "api_version"),
 		c.Simple("userIdIdentifierType", "user_id_identifier_type", c.SkipZeroValue),
 		c.Simple("deviceTokenEventName", "device_token_event_name", c.SkipZeroValue),
@@ -34,6 +36,9 @@ func init() {
 		c.Simple("useNativeSDK.android", "use_native_sdk.0.android"),
 		c.Simple("useNativeSDK.ios", "use_native_sdk.0.ios"),
 		c.Simple("sendPageNameInSDK.web", "send_page_name_in_sdk.0.web"),
+		c.Simple("sdkVersion.web", "sdk_version.0.web", c.SkipZeroValue),
+		c.Simple("writeKey.web", "write_key.0.web", c.SkipZeroValue),
+		c.Simple("anonymousInApp.web", "anonymous_in_app.0.web"),
 		c.Simple("dataUseInApp.web", "data_use_in_app.0.web"),
 		c.Simple("autoTrackDeviceAttributes.android", "auto_track_device_attributes.0.android"),
 		c.Simple("autoTrackDeviceAttributes.ios", "auto_track_device_attributes.0.ios"),
@@ -52,13 +57,13 @@ func init() {
 	schema := map[string]*schema.Schema{
 		"site_id": {
 			Type:             schema.TypeString,
-			Required:         true,
+			Optional:         true,
 			Description:      "Enter your Customer.io site ID.",
 			ValidateDiagFunc: c.StringMatchesRegexp("(^\\{\\{.*\\|\\|(.*)\\}\\}$)|(^env[.].+)|^(.{1,100})$"),
 		},
 		"api_key": {
 			Type:             schema.TypeString,
-			Required:         true,
+			Optional:         true,
 			Sensitive:        true,
 			Description:      "Enter your Customer.io API key.",
 			ValidateDiagFunc: c.StringMatchesRegexp("(^\\{\\{.*\\|\\|(.*)\\}\\}$)|(^env[.].+)|^(.{1,100})$"),
@@ -199,6 +204,50 @@ func init() {
 				},
 			},
 		},
+		"sdk_version": {
+			Type:        schema.TypeList,
+			MaxItems:    1,
+			Optional:    true,
+			Description: "Customer.io web device-mode SDK version. v1 loads the legacy snippet using Site ID; v2 loads the Data Pipelines JavaScript client. Omitting this block preserves v1 behavior.",
+			Elem: &schema.Resource{
+				Schema: map[string]*schema.Schema{
+					"web": {
+						Type:             schema.TypeString,
+						Optional:         true,
+						ValidateDiagFunc: c.StringMatchesRegexp("^(v1|v2)$"),
+					},
+				},
+			},
+		},
+		"write_key": {
+			Type:        schema.TypeList,
+			MaxItems:    1,
+			Optional:    true,
+			Description: "Customer.io Data Pipelines write key for web device-mode SDK v2. Required when web uses device mode with sdk_version v2; find it under Data Pipelines > Connections > Sources.",
+			Elem: &schema.Resource{
+				Schema: map[string]*schema.Schema{
+					"web": {
+						Type:             schema.TypeString,
+						Optional:         true,
+						ValidateDiagFunc: c.StringMatchesRegexp("^(.{0,100})$"),
+					},
+				},
+			},
+		},
+		"anonymous_in_app": {
+			Type:        schema.TypeList,
+			MaxItems:    1,
+			Optional:    true,
+			Description: "Show in-app messages to unidentified web visitors with SDK v2. data_use_in_app is the v1 equivalent.",
+			Elem: &schema.Resource{
+				Schema: map[string]*schema.Schema{
+					"web": {
+						Type:     schema.TypeBool,
+						Optional: true,
+					},
+				},
+			},
+		},
 		"data_use_in_app": {
 			Type:        schema.TypeList,
 			MaxItems:    1,
@@ -296,9 +345,60 @@ func init() {
 	}
 
 	c.Destinations.Register("customerio", c.ConfigMeta{
-		APIType:      "CUSTOMERIO",
-		Version:      1,
-		Properties:   properties,
-		ConfigSchema: schema,
+		APIType:            "CUSTOMERIO",
+		Version:            1,
+		Properties:         properties,
+		ConfigSchema:       schema,
+		ValidateConfigDiff: validateCustomerIOConfigDiff,
 	})
+}
+
+// The backend permits credentials to be omitted only for a web-device-only
+// destination (Site ID additionally requires an explicit web SDK v2). Empty
+// Terraform block fields do not count as configured connection modes.
+func validateCustomerIOConfigDiff(config interface{}, valueKnown func(string) bool) error {
+	cfg, ok := config.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+
+	connectionModes := customerIOConfigBlock(cfg, "connection_mode")
+	webModeKnown := valueKnown("config.0.connection_mode.0.web") && (connectionModes != nil || valueKnown("config.0.connection_mode"))
+	webDevice := webModeKnown && connectionModes["web"] == "device"
+	otherModeConfigured := false
+	for key, value := range connectionModes {
+		if key != "web" && valueKnown("config.0.connection_mode.0."+key) && value != "" {
+			otherModeConfigured = true
+		}
+	}
+	// Defer a missing credential if unknown modes could still resolve to the
+	// web-device-only exception; a known second mode rules it out immediately.
+	webDeviceOnlyPossible := (webDevice || !webModeKnown) && !otherModeConfigured
+	sdkBlock := customerIOConfigBlock(cfg, "sdk_version")
+	sdkKnown := valueKnown("config.0.sdk_version.0.web") && (sdkBlock != nil || valueKnown("config.0.sdk_version"))
+	webV2 := sdkKnown && sdkBlock["web"] == "v2"
+	siteID, _ := cfg["site_id"].(string)
+	apiKey, _ := cfg["api_key"].(string)
+	writeKeyBlock := customerIOConfigBlock(cfg, "write_key")
+	writeKey, _ := writeKeyBlock["web"].(string)
+
+	if valueKnown("config.0.site_id") && siteID == "" && !(webDeviceOnlyPossible && (webV2 || !sdkKnown)) {
+		return fmt.Errorf("site_id is required unless connection_mode contains only web = device with sdk_version.web = v2")
+	}
+	if valueKnown("config.0.api_key") && apiKey == "" && !webDeviceOnlyPossible {
+		return fmt.Errorf("api_key is required unless connection_mode contains only web = device")
+	}
+	if webDevice && webV2 && valueKnown("config.0.write_key.0.web") && (writeKeyBlock != nil || valueKnown("config.0.write_key")) && writeKey == "" {
+		return fmt.Errorf("write_key.web is required when connection_mode.web = device and sdk_version.web = v2")
+	}
+	return nil
+}
+
+func customerIOConfigBlock(config map[string]interface{}, key string) map[string]interface{} {
+	blocks, ok := config[key].([]interface{})
+	if !ok || len(blocks) == 0 {
+		return nil
+	}
+	block, _ := blocks[0].(map[string]interface{})
+	return block
 }

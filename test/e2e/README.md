@@ -40,7 +40,7 @@ no "undeclared variable" warnings (all variables are declared in one place).
 - Go ≥ 1.21 (to build the provider locally)
 - A RudderStack staging personal access token
 - A GCP service-account JSON key with BigQuery access
-- Vendor creds for whichever scenarios you run (see below)
+- Vendor creds for whichever scenarios you run (see below); Customer.io also needs a non-empty Data Pipelines write key for its web-device-v2 destination.
 
 ## Credentials — `test/e2e/secret.tfvars`
 
