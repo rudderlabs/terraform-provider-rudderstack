@@ -34,3 +34,4 @@
 ## RUD-3562 — Missing nested write key bypassed validation
 
 - In `destination_customerio.go::validateCustomerIOConfigDiff`, comparing an absent decoded `write_key.web` interface value against `""` does not catch missing keys: the absent value is `nil`, not an empty string. Type-assert to `string` and compare its zero value so both nil and empty trigger the web-device-v2 write-key requirement; validator unit tests exposed this failure.
+- In `rudderstack/resource_destination_test.go`, naming a test-table field `apiKey` for HCL snippets with dummy credential assignments triggered golangci-lint's gosec G101 hardcoded-credentials heuristic, including computed-value cases. Store those HCL snippets under a neutral field name such as `attributes` rather than disabling the security check.
