@@ -99,19 +99,20 @@ func TestResourceDestinationCustomerIOConditionalPlanValidation(t *testing.T) {
 		},
 	}
 	for _, tc := range []struct {
-		name      string
-		setup     bool
-		siteID    string
-		apiKey    string
-		webMode   string
-		sdk       string
-		writeKey  string
-		wantError string
+		name       string
+		setup      bool
+		attributes string
+		webMode    string
+		sdk        string
+		writeKey   string
+		wantError  string
 	}{
 		{name: "web device v2 without credentials", webMode: `connection_mode { web = "device" }`, sdk: `sdk_version { web = "v2" }`, writeKey: `write_key { web = "write" }`},
 		{name: "web device v2 missing write key", webMode: `connection_mode { web = "device" }`, sdk: `sdk_version { web = "v2" }`, wantError: "write_key.web is required"},
-		{name: "computed site ID", setup: true, siteID: `site_id = rudderstack_destination_customerio.source.id`, apiKey: `api_key = "api"`},
-		{name: "computed API key", setup: true, siteID: `site_id = "site"`, apiKey: `api_key = rudderstack_destination_customerio.source.id`},
+		{name: "computed site ID", setup: true, attributes: `site_id = rudderstack_destination_customerio.source.id
+			api_key = "api"`},
+		{name: "computed API key", setup: true, attributes: `site_id = "site"
+			api_key = rudderstack_destination_customerio.source.id`},
 		{name: "computed write key", setup: true, webMode: `connection_mode { web = "device" }`, sdk: `sdk_version { web = "v2" }`, writeKey: `write_key { web = rudderstack_destination_customerio.source.id }`},
 		{name: "computed SDK condition", setup: true, webMode: `connection_mode { web = "device" }`, sdk: `sdk_version { web = rudderstack_destination_customerio.source.id }`, writeKey: `write_key { web = "write" }`},
 		{name: "computed web mode condition", setup: true, webMode: `connection_mode { web = rudderstack_destination_customerio.source.id }`, sdk: `sdk_version { web = "v2" }`, writeKey: `write_key { web = "write" }`},
@@ -132,8 +133,7 @@ func TestResourceDestinationCustomerIOConditionalPlanValidation(t *testing.T) {
 				resource "rudderstack_destination_customerio" "example" {
 					name = "example"
 					config {
-						` + tc.siteID + `
-						` + tc.apiKey + `
+						` + tc.attributes + `
 						` + tc.webMode + `
 						` + tc.sdk + `
 						` + tc.writeKey + `
