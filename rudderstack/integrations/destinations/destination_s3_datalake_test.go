@@ -22,6 +22,7 @@ var s3DatalakeTestConfigs = []c.TestConfig{
 				}
 			`,
 		APICreate: `{
+				"allowUsersContextTraits": false,
 				"bucketName": "bucket",
 				"useGlue": false,
 				"syncFrequency": "30",
@@ -124,6 +125,7 @@ var s3DatalakeTestConfigs = []c.TestConfig{
 				}
 			`,
 		APIUpdate: `{
+				"allowUsersContextTraits": false,
 				"bucketName": "bucket",
 				"prefix": "prefix",
 				"accessKeyID": "...",

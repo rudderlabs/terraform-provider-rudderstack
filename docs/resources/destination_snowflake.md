@@ -228,6 +228,10 @@ Optional:
 - `use_key_pair_auth` (Boolean) Enable this setting to use key pair authentication instead of password-based authentication.
 - `use_rudder_storage` (Boolean) Enable this setting to use RudderStack-managed buckets for object storage.
 
+Read-Only:
+
+- `allow_users_context_traits` (Boolean) Internal immutable setting returned by RudderStack; preserved during updates.
+
 <a id="nestedblock--config--sync"></a>
 ### Nested Schema for `config.sync`
 

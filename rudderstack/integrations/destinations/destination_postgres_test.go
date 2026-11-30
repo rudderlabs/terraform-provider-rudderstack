@@ -21,6 +21,7 @@ var postgresTestConfigs = []c.TestConfig{
 				use_rudder_storage = true
 			`,
 		APICreate: `{
+				"allowUsersContextTraits": false,
 				"host": "test-host",
 				"database": "test-database",
 				"user": "test-user",
@@ -120,6 +121,7 @@ var postgresTestConfigs = []c.TestConfig{
 				}
 			`,
 		APIUpdate: `{
+				"allowUsersContextTraits": false,
 				"host": "test-host",
 				"database": "test-database",
 				"user": "test-user",

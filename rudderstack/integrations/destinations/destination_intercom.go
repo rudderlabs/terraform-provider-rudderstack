@@ -2,6 +2,8 @@ package destinations
 
 import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
 )
@@ -17,7 +19,7 @@ func init() {
 		c.Simple("useNativeSDK.ios", "use_native_sdk.0.ios", c.SkipZeroValue),
 		c.Simple("useNativeSDK.android", "use_native_sdk.0.android", c.SkipZeroValue),
 		c.Simple("sendAnonymousId", "send_anonymous_id", c.SkipZeroValue),
-		c.Simple("updateLastRequestAt", "update_last_request_at", c.SkipZeroValue),
+		c.Simple("updateLastRequestAt", "update_last_request_at"),
 		c.Simple("mobileApiKeyAndroid.android", "mobile_api_key_android", c.SkipZeroValue),
 		c.Simple("mobileApiKeyIOS.ios", "mobile_api_key_ios", c.SkipZeroValue),
 		c.ArrayWithStrings("whitelistedEvents", "eventName", "event_filtering.0.whitelist"),
@@ -26,6 +28,7 @@ func init() {
 			"event_filtering.0.whitelist": "whitelistedEvents",
 			"event_filtering.0.blacklist": "blacklistedEvents",
 		}),
+		intercomInactiveEventFilter(),
 	}
 
 	properties = append(properties, commonProperties...)
@@ -129,4 +132,22 @@ func init() {
 		Properties:   properties,
 		ConfigSchema: schema,
 	})
+}
+
+// The API omits the inactive event list, while Terraform expects an empty list
+// inside a configured event_filtering block. Preserve that empty list in state.
+func intercomInactiveEventFilter() c.ConfigProperty {
+	return c.ConfigProperty{
+		FromStateFunc: func(config, _ string) (string, error) { return config, nil },
+		ToStateFunc: func(state, config string) (string, error) {
+			switch gjson.Get(config, "eventFilteringOption").String() {
+			case "blacklistedEvents":
+				return sjson.Set(state, "event_filtering.0.whitelist", []string{})
+			case "whitelistedEvents":
+				return sjson.Set(state, "event_filtering.0.blacklist", []string{})
+			default:
+				return state, nil
+			}
+		},
+	}
 }

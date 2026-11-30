@@ -22,6 +22,7 @@ var bigqueryTestConfigs = []c.TestConfig{
 				}
 			`,
 		APICreate: `{
+				"allowUsersContextTraits": false,
 				"project": "project",
 				"bucketName": "bucket",
 				"credentials": "...",
@@ -149,6 +150,7 @@ var bigqueryTestConfigs = []c.TestConfig{
 				}
 			`,
 		APIUpdate: `{
+				"allowUsersContextTraits": false,
 				"project": "project",
 				"bucketName": "bucket",
 				"credentials": "...",

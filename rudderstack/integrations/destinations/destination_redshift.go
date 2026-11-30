@@ -11,6 +11,7 @@ func init() {
 	commonProperties, commonSchema := GetCommonConfigMeta(supportedSourceTypes)
 
 	properties := []c.ConfigProperty{
+		c.SimpleWithDefault("allowUsersContextTraits", "allow_users_context_traits", false),
 		c.Simple("host", "host"),
 		c.Simple("port", "port"),
 		c.Simple("database", "database"),
@@ -31,6 +32,11 @@ func init() {
 	properties = append(properties, commonProperties...)
 
 	schema := map[string]*schema.Schema{
+		"allow_users_context_traits": {
+			Type:        schema.TypeBool,
+			Computed:    true,
+			Description: "Internal immutable setting returned by RudderStack; preserved during updates.",
+		},
 		"host": {
 			Type:             schema.TypeString,
 			Required:         true,

@@ -178,6 +178,10 @@ Optional:
 - `skip_users_table` (Boolean) If enabled, RudderStack will skip sending the event data to the users table.
 - `skip_views` (Boolean) If enabled, RudderStack will skip creating views.
 
+Read-Only:
+
+- `allow_users_context_traits` (Boolean) Internal immutable setting returned by RudderStack; preserved during updates.
+
 <a id="nestedblock--config--sync"></a>
 ### Nested Schema for `config.sync`
 
