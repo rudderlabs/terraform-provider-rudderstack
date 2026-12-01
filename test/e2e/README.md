@@ -64,7 +64,6 @@ EOT
 customerio_site_id    = "REPLACE_ME"
 customerio_api_key    = "REPLACE_ME"
 customerio_datacenter = "US"   # or "EU"; optional, defaults to US
-customerio_write_key  = "REPLACE_ME"   # Data Pipelines write key for the web-device-v2 destination
 
 # customerio_audience scenario (BigQuery → Customer.io Audience):
 customerio_audience_app_api_key = "REPLACE_ME"

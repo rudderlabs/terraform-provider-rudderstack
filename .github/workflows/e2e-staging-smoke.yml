@@ -78,7 +78,6 @@ jobs:
           CUSTOMERIO_DATACENTER: ${{ vars.RUDDERSTACK_STAGING_CUSTOMERIO_DATACENTER }}
           CUSTOMERIO_API_KEY: ${{ secrets.RUDDERSTACK_STAGING_CUSTOMERIO_API_KEY }}
           TF_VAR_customerio_api_key: ${{ secrets.RUDDERSTACK_STAGING_CUSTOMERIO_API_KEY }}
-          TF_VAR_customerio_write_key: ${{ vars.RUDDERSTACK_STAGING_CUSTOMERIO_WRITE_KEY }}
           CUSTOMERIO_AUDIENCE_ID: ${{ vars.RUDDERSTACK_STAGING_CUSTOMERIO_AUDIENCE_ID }}
           CUSTOMERIO_AUDIENCE_REGION: ${{ vars.RUDDERSTACK_STAGING_CUSTOMERIO_AUDIENCE_REGION }}
           CUSTOMERIO_APP_API_KEY: ${{ secrets.RUDDERSTACK_STAGING_CUSTOMERIO_APP_API_KEY }}
@@ -103,7 +102,7 @@ jobs:
           # applies (or fails) — it no longer self-skips — so only run the ones
           # whose vendor creds are configured on the e2e environment.
           SCENARIOS=()
-          if [ -n "$CUSTOMERIO_SITE_ID" ] && [ -n "$CUSTOMERIO_API_KEY" ] && [ -n "$TF_VAR_customerio_write_key" ]; then
+          if [ -n "$CUSTOMERIO_SITE_ID" ] && [ -n "$CUSTOMERIO_API_KEY" ]; then
             SCENARIOS+=("customerio")
           fi
           if [ -n "$CUSTOMERIO_SITE_ID" ] && [ -n "$CUSTOMERIO_API_KEY" ] \

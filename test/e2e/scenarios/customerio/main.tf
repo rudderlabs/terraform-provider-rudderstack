@@ -54,7 +54,8 @@ resource "rudderstack_destination_customerio" "cio_web_device_v2" {
     user_id_identifier_type = "id"
     connection_mode { web = "device" }
     sdk_version { web = "v2" }
-    write_key { web = var.customerio_write_key }
+    # Dummy is enough: the control plane stores the key but never calls Customer.io with it.
+    write_key { web = "tf-e2e-dummy-write-key" }
     anonymous_in_app { web = true }
   }
 }
