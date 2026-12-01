@@ -1,6 +1,7 @@
 package destinations
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -56,7 +57,7 @@ func TestValidateCustomerIOConfigDiff(t *testing.T) {
 			}
 			valueKnown := func(path string) bool {
 				for _, unknown := range tc.unknown {
-					if path == unknown || (len(path) < len(unknown) && unknown[:len(path)] == path && unknown[len(path)] == '.') {
+					if path == unknown || strings.HasPrefix(unknown, path+".") {
 						return false
 					}
 				}

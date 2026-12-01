@@ -362,8 +362,7 @@ func validateCustomerIOConfigDiff(config interface{}, valueKnown func(string) bo
 		return nil
 	}
 
-	connectionModes := customerIOConfigBlock(cfg, "connection_mode")
-	webModeKnown := valueKnown("config.0.connection_mode.0.web") && (connectionModes != nil || valueKnown("config.0.connection_mode"))
+	connectionModes, webModeKnown := customerIOWebBlock(cfg, valueKnown, "connection_mode")
 	webDevice := webModeKnown && connectionModes["web"] == "device"
 	otherModeConfigured := false
 	for key, value := range connectionModes {
@@ -374,12 +373,11 @@ func validateCustomerIOConfigDiff(config interface{}, valueKnown func(string) bo
 	// Defer a missing credential if unknown modes could still resolve to the
 	// web-device-only exception; a known second mode rules it out immediately.
 	webDeviceOnlyPossible := (webDevice || !webModeKnown) && !otherModeConfigured
-	sdkBlock := customerIOConfigBlock(cfg, "sdk_version")
-	sdkKnown := valueKnown("config.0.sdk_version.0.web") && (sdkBlock != nil || valueKnown("config.0.sdk_version"))
+	sdkBlock, sdkKnown := customerIOWebBlock(cfg, valueKnown, "sdk_version")
 	webV2 := sdkKnown && sdkBlock["web"] == "v2"
 	siteID, _ := cfg["site_id"].(string)
 	apiKey, _ := cfg["api_key"].(string)
-	writeKeyBlock := customerIOConfigBlock(cfg, "write_key")
+	writeKeyBlock, writeKeyKnown := customerIOWebBlock(cfg, valueKnown, "write_key")
 	writeKey, _ := writeKeyBlock["web"].(string)
 
 	if valueKnown("config.0.site_id") && siteID == "" && !(webDeviceOnlyPossible && (webV2 || !sdkKnown)) {
@@ -388,17 +386,18 @@ func validateCustomerIOConfigDiff(config interface{}, valueKnown func(string) bo
 	if valueKnown("config.0.api_key") && apiKey == "" && !webDeviceOnlyPossible {
 		return fmt.Errorf("api_key is required unless connection_mode contains only web = device")
 	}
-	if webDevice && webV2 && valueKnown("config.0.write_key.0.web") && (writeKeyBlock != nil || valueKnown("config.0.write_key")) && writeKey == "" {
+	if webDevice && webV2 && writeKeyKnown && writeKey == "" {
 		return fmt.Errorf("write_key.web is required when connection_mode.web = device and sdk_version.web = v2")
 	}
 	return nil
 }
 
-func customerIOConfigBlock(config map[string]interface{}, key string) map[string]interface{} {
-	blocks, ok := config[key].([]interface{})
-	if !ok || len(blocks) == 0 {
-		return nil
+// customerIOWebBlock returns a single-item block and whether its web field is
+// known at plan time; an unknown parent can be flagged even with a known sibling.
+func customerIOWebBlock(config map[string]interface{}, valueKnown func(string) bool, key string) (map[string]interface{}, bool) {
+	var block map[string]interface{}
+	if blocks, ok := config[key].([]interface{}); ok && len(blocks) > 0 {
+		block, _ = blocks[0].(map[string]interface{})
 	}
-	block, _ := blocks[0].(map[string]interface{})
-	return block
+	return block, valueKnown("config.0."+key+".0.web") && (block != nil || valueKnown("config.0."+key))
 }

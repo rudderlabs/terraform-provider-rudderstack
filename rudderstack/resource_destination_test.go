@@ -18,6 +18,14 @@ import (
 	"github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/integrations/destinations"
 )
 
+func destinationProviderFactories(name string, cm configs.ConfigMeta) map[string]func() (*schema.Provider, error) {
+	return map[string]func() (*schema.Provider, error){
+		"rudderstack": func() (*schema.Provider, error) {
+			return &schema.Provider{ResourcesMap: map[string]*schema.Resource{name: resourceDestination(cm)}}, nil
+		},
+	}
+}
+
 func TestResourceDestinationConfigDiffHook(t *testing.T) {
 	validationErr := errors.New("config validation failed")
 	called := false
@@ -35,21 +43,12 @@ func TestResourceDestinationConfigDiffHook(t *testing.T) {
 	}
 	cm.ConfigSchema["test_field"] = &schema.Schema{Type: schema.TypeString, Optional: true}
 
-	provider := func(meta configs.ConfigMeta) map[string]func() (*schema.Provider, error) {
-		return map[string]func() (*schema.Provider, error){
-			"rudderstack": func() (*schema.Provider, error) {
-				return &schema.Provider{
-					ResourcesMap: map[string]*schema.Resource{"rudderstack_destination_test": resourceDestination(meta)},
-				}, nil
-			},
-		}
-	}
 	config := `resource "rudderstack_destination_test" "example" {
 		name = "example"
 		config { test_field = "value" }
 	}`
 	resource.UnitTest(t, resource.TestCase{
-		ProviderFactories: provider(cm),
+		ProviderFactories: destinationProviderFactories("rudderstack_destination_test", cm),
 		Steps:             []resource.TestStep{{Config: config, PlanOnly: true, ExpectError: regexp.MustCompile(validationErr.Error())}},
 	})
 	require.True(t, called)
@@ -57,7 +56,7 @@ func TestResourceDestinationConfigDiffHook(t *testing.T) {
 	// With a consent block present, both validators must still run.
 	called = false
 	resource.UnitTest(t, resource.TestCase{
-		ProviderFactories: provider(cm),
+		ProviderFactories: destinationProviderFactories("rudderstack_destination_test", cm),
 		Steps: []resource.TestStep{{
 			Config: `resource "rudderstack_destination_test" "example" {
 				name = "example"
@@ -76,7 +75,7 @@ func TestResourceDestinationConfigDiffHook(t *testing.T) {
 	// An unset hook must not affect other destinations.
 	cm.ValidateConfigDiff = nil
 	resource.UnitTest(t, resource.TestCase{
-		ProviderFactories: provider(cm),
+		ProviderFactories: destinationProviderFactories("rudderstack_destination_test", cm),
 		Steps:             []resource.TestStep{{Config: config, PlanOnly: true, ExpectNonEmptyPlan: true}},
 	})
 
@@ -84,20 +83,14 @@ func TestResourceDestinationConfigDiffHook(t *testing.T) {
 	cm.SkipConfig = true
 	cm.ValidateConfigDiff = func(interface{}, func(string) bool) error { return validationErr }
 	resource.UnitTest(t, resource.TestCase{
-		ProviderFactories: provider(cm),
+		ProviderFactories: destinationProviderFactories("rudderstack_destination_test", cm),
 		Steps:             []resource.TestStep{{Config: `resource "rudderstack_destination_test" "example" { name = "example" }`, PlanOnly: true, ExpectNonEmptyPlan: true}},
 	})
 }
 
 func TestResourceDestinationCustomerIOConditionalPlanValidation(t *testing.T) {
 	cm := configs.Destinations.Entries()["customerio"]
-	providerFactories := map[string]func() (*schema.Provider, error){
-		"rudderstack": func() (*schema.Provider, error) {
-			return &schema.Provider{
-				ResourcesMap: map[string]*schema.Resource{"rudderstack_destination_customerio": resourceDestination(cm)},
-			}, nil
-		},
-	}
+	providerFactories := destinationProviderFactories("rudderstack_destination_customerio", cm)
 	for _, tc := range []struct {
 		name       string
 		setup      bool
