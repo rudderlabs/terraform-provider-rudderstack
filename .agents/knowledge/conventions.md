@@ -86,7 +86,3 @@
 
 - Google Ads keeps `use_native_sdk` unchanged and adds `connection_mode.web` as an independent Optional field constrained to `device`; map it with `c.Simple("connectionMode.web", "connection_mode.0.web", c.SkipZeroValue)`.
 - Do not infer the upstream UI's device-mode default in Terraform with `Default`, `Computed`, or `SimpleWithDefault`. Omitting `connection_mode` must leave `connectionMode` absent from the API payload, matching Spotify Pixel and the provider-wide connection-mode convention.
-
-## RUD-3562 — Customer.io staging smoke inputs
-
-- When selecting the Customer.io scenario in `.github/workflows/e2e-staging-smoke.yml`, require a nonempty Data Pipelines write key and pass it as `TF_VAR_customerio_write_key`, not in `secret.tfvars`: `test/e2e/scenarios/customerio/main.tf` includes a web-device-v2 destination requiring it. Retain the existing site ID/API key requirements for legacy RETL resources.

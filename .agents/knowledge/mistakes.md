@@ -30,8 +30,3 @@
 
 - `client.Account.Definition.Type` uses the lowercase Terraform destination key, such as `linkedin_ads`, `bingads_offline_conversions`, or `google_adwords_offline_conversions`. Earlier `no OAuth account found` failures from `internal/testutil/acc/oauth_destinations.go::resolveOAuthAccountID` occurred because those accounts were not yet connected in the dev workspace, not because the lookup used the wrong namespace.
 - The live API config comparison is subset-based, but it does not suppress the Terraform SDK's automatic post-apply empty-plan check. Live acceptance fixtures must round-trip through API reads: omit unsupported explicit options, keep immutable update values unchanged, and configure backend-omitted boolean defaults to the read-back zero value when outbound serialization still needs coverage.
-
-## RUD-3562 — Missing nested write key bypassed validation
-
-- In `destination_customerio.go::validateCustomerIOConfigDiff`, comparing an absent decoded `write_key.web` interface value against `""` does not catch missing keys: the absent value is `nil`, not an empty string. Type-assert to `string` and compare its zero value so both nil and empty trigger the web-device-v2 write-key requirement; validator unit tests exposed this failure.
-- In `rudderstack/resource_destination_test.go`, naming a test-table field `apiKey` for HCL snippets with dummy credential assignments triggered golangci-lint's gosec G101 hardcoded-credentials heuristic, including computed-value cases. Store those HCL snippets under a neutral field name such as `attributes` rather than disabling the security check.

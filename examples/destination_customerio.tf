@@ -5,6 +5,7 @@ resource "rudderstack_destination_customerio" "example" {
     site_id = "customer io site id"
     api_key = "customer io api key"
     # Omit both for web-device-v2-only; web-device-v1-only still needs site_id, but not api_key.
+    # Device-mode-only destinations still need user_id_identifier_type (or api_version = "v1"), see below.
     # Any additional connection mode requires both.
 
     # device_token_event_name = ""
@@ -12,7 +13,7 @@ resource "rudderstack_destination_customerio" "example" {
     # datacenter = "US"
 
     # api_version = "v1" # Cloud-mode delivery only. Defaults to "v2" (unified batch API); set to "v1" for legacy per-endpoint behavior.
-    # user_id_identifier_type = "id" # Cloud-mode delivery only. The RudderStack backend requires this when api_version is "v2"; the provider does not enforce it. Valid values: id, email, phone, cio_id.
+    # user_id_identifier_type = "id" # Used for cloud-mode delivery, but the RudderStack backend requires it whenever api_version is "v2" (the default), including device-mode-only destinations; the provider does not enforce it. Valid values: id, email, phone, cio_id.
 
     # connection_mode {
     #   web       = "device" # web, android and ios accept "cloud" or "device"

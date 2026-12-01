@@ -1,8 +1,6 @@
 package destinations
 
 import (
-	"fmt"
-
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
@@ -58,14 +56,14 @@ func init() {
 		"site_id": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Enter your Customer.io site ID.",
+			Description:      "Enter your Customer.io site ID. Required unless connection_mode contains only web = \"device\" and sdk_version.web = \"v2\".",
 			ValidateDiagFunc: c.StringMatchesRegexp("(^\\{\\{.*\\|\\|(.*)\\}\\}$)|(^env[.].+)|^(.{1,100})$"),
 		},
 		"api_key": {
 			Type:             schema.TypeString,
 			Optional:         true,
 			Sensitive:        true,
-			Description:      "Enter your Customer.io API key.",
+			Description:      "Enter your Customer.io API key. Required unless connection_mode contains only web = \"device\".",
 			ValidateDiagFunc: c.StringMatchesRegexp("(^\\{\\{.*\\|\\|(.*)\\}\\}$)|(^env[.].+)|^(.{1,100})$"),
 		},
 		"api_version": {
@@ -345,59 +343,9 @@ func init() {
 	}
 
 	c.Destinations.Register("customerio", c.ConfigMeta{
-		APIType:            "CUSTOMERIO",
-		Version:            1,
-		Properties:         properties,
-		ConfigSchema:       schema,
-		ValidateConfigDiff: validateCustomerIOConfigDiff,
+		APIType:      "CUSTOMERIO",
+		Version:      1,
+		Properties:   properties,
+		ConfigSchema: schema,
 	})
-}
-
-// The backend permits credentials to be omitted only for a web-device-only
-// destination (Site ID additionally requires an explicit web SDK v2). Empty
-// Terraform block fields do not count as configured connection modes.
-func validateCustomerIOConfigDiff(config interface{}, valueKnown func(string) bool) error {
-	cfg, ok := config.(map[string]interface{})
-	if !ok {
-		return nil
-	}
-
-	connectionModes, webModeKnown := customerIOWebBlock(cfg, valueKnown, "connection_mode")
-	webDevice := webModeKnown && connectionModes["web"] == "device"
-	otherModeConfigured := false
-	for key, value := range connectionModes {
-		if key != "web" && valueKnown("config.0.connection_mode.0."+key) && value != "" {
-			otherModeConfigured = true
-		}
-	}
-	// Defer a missing credential if unknown modes could still resolve to the
-	// web-device-only exception; a known second mode rules it out immediately.
-	webDeviceOnlyPossible := (webDevice || !webModeKnown) && !otherModeConfigured
-	sdkBlock, sdkKnown := customerIOWebBlock(cfg, valueKnown, "sdk_version")
-	webV2 := sdkKnown && sdkBlock["web"] == "v2"
-	siteID, _ := cfg["site_id"].(string)
-	apiKey, _ := cfg["api_key"].(string)
-	writeKeyBlock, writeKeyKnown := customerIOWebBlock(cfg, valueKnown, "write_key")
-	writeKey, _ := writeKeyBlock["web"].(string)
-
-	if valueKnown("config.0.site_id") && siteID == "" && !(webDeviceOnlyPossible && (webV2 || !sdkKnown)) {
-		return fmt.Errorf("site_id is required unless connection_mode contains only web = device with sdk_version.web = v2")
-	}
-	if valueKnown("config.0.api_key") && apiKey == "" && !webDeviceOnlyPossible {
-		return fmt.Errorf("api_key is required unless connection_mode contains only web = device")
-	}
-	if webDevice && webV2 && writeKeyKnown && writeKey == "" {
-		return fmt.Errorf("write_key.web is required when connection_mode.web = device and sdk_version.web = v2")
-	}
-	return nil
-}
-
-// customerIOWebBlock returns a single-item block and whether its web field is
-// known at plan time; an unknown parent can be flagged even with a known sibling.
-func customerIOWebBlock(config map[string]interface{}, valueKnown func(string) bool, key string) (map[string]interface{}, bool) {
-	var block map[string]interface{}
-	if blocks, ok := config[key].([]interface{}); ok && len(blocks) > 0 {
-		block, _ = blocks[0].(map[string]interface{})
-	}
-	return block, valueKnown("config.0."+key+".0.web") && (block != nil || valueKnown("config.0."+key))
 }

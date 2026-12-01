@@ -16,10 +16,6 @@ type ConfigMeta struct {
 	Properties     []ConfigProperty
 	SettingsSchema map[string]*schema.Schema
 	Settings       []ConfigProperty
-	// ValidateConfigDiff, when set, validates the decoded "config.0" block at
-	// plan time. valueKnown checks whether a full Terraform path has a final value
-	// at plan time, so conditional requirements can defer unknown inputs.
-	ValidateConfigDiff func(config interface{}, valueKnown func(string) bool) error
 }
 
 // SensitiveConfigPaths returns the terraform state paths of every Sensitive
