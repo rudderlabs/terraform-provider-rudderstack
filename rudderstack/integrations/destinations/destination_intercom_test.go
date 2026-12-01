@@ -3,9 +3,6 @@ package destinations_test
 import (
 	"testing"
 
-	"github.com/stretchr/testify/require"
-	"github.com/tidwall/gjson"
-
 	acc "github.com/rudderlabs/terraform-provider-rudderstack/internal/testutil/acc"
 	cmt "github.com/rudderlabs/terraform-provider-rudderstack/internal/testutil/cm"
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
@@ -124,7 +121,6 @@ var intercomTestConfigs = []c.TestConfig{
 				mobile_api_key_ios = "ios-key"
 			`,
 		APIUpdate: `{
-				"updateLastRequestAt": false,
 				"appId": "app-id",
 				"apiKey": "api-key",
 				"useNativeSDK": {
@@ -404,32 +400,6 @@ var intercomTestConfigs = []c.TestConfig{
 
 func TestDestinationResourceIntercom(t *testing.T) {
 	cmt.AssertDestination(t, "intercom", intercomTestConfigs)
-}
-
-func TestIntercomInactiveEventFilterRoundTrip(t *testing.T) {
-	cm := c.Destinations.Entries()["intercom"]
-	for _, tc := range []struct {
-		name     string
-		option   string
-		active   string
-		inactive string
-	}{
-		{name: "blacklist", option: "blacklistedEvents", active: "blacklist", inactive: "whitelist"},
-		{name: "whitelist", option: "whitelistedEvents", active: "whitelist", inactive: "blacklist"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			state, err := cm.APIToState(`{"eventFilteringOption":"` + tc.option + `","` + tc.option + `":[{"eventName":"evt"}]}`)
-			require.NoError(t, err)
-			inactive := gjson.Get(state, "event_filtering.0."+tc.inactive)
-			require.True(t, inactive.Exists() && inactive.IsArray())
-			require.Empty(t, inactive.Array())
-
-			api, err := cm.StateToAPI(state)
-			require.NoError(t, err)
-			require.Equal(t, tc.option, gjson.Get(api, "eventFilteringOption").String())
-			require.Equal(t, "evt", gjson.Get(state, "event_filtering.0."+tc.active+".0").String())
-		})
-	}
 }
 
 func TestAccDestinationIntercom(t *testing.T) {

@@ -171,11 +171,6 @@ Optional:
 - `enable_sse` (Boolean) This setting enables server-side encryption.
 - `s3` (Block List, Max: 1) (see [below for nested schema](#nestedblock--config--s3))
 
-Read-Only:
-
-- `allow_users_context_traits` (Boolean) Internal immutable setting returned by RudderStack; preserved during updates.
-- `underscore_divide_numbers` (Boolean) Internal immutable setting returned by RudderStack; preserved during updates.
-
 <a id="nestedblock--config--sync"></a>
 ### Nested Schema for `config.sync`
 
