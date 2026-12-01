@@ -76,9 +76,7 @@ var customerioTestConfigs = []c.TestConfig{
 					"warehouse": "cloud"
 				},
 				"useNativeSDK": {
-					"web": true,
-					"android": false,
-					"ios": false
+					"web": true
 				},
 				"sendPageNameInSDK": {
 					"web": true
