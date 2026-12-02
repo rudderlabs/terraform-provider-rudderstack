@@ -123,6 +123,7 @@ var intercomTestConfigs = []c.TestConfig{
 		APIUpdate: `{
 				"appId": "app-id",
 				"apiKey": "api-key",
+				"updateLastRequestAt": false,
 				"useNativeSDK": {
 					"android": true
 				},				

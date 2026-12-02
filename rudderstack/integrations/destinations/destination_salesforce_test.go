@@ -25,7 +25,7 @@ var salesforceTestConfigs = []c.TestConfig{
 				user_name = "bucket"
 				password = "pwd"
 				initial_access_token = "token"
-				map_properties = true
+				map_properties = false
 				use_contact_id = true
 				consent_management {
 					web = [
@@ -112,7 +112,7 @@ var salesforceTestConfigs = []c.TestConfig{
 				"password": "pwd",
 				"initialAccessToken": "token",
 				"useContactId": true,
-				"mapProperties": true,
+				"mapProperties": false,
 				"consentManagement": {
 					"web": [
 						{
