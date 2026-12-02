@@ -53,6 +53,8 @@ resource "rudderstack_destination_customerio" "cio_web_device_v2" {
   config {
     user_id_identifier_type = "id"
     connection_mode { web = "device" }
+    # The backend writes useNativeSDK back from connectionMode; declare it so the post-apply plan is empty.
+    use_native_sdk { web = true }
     sdk_version { web = "v2" }
     # Dummy is enough: the control plane stores the key but never calls Customer.io with it.
     write_key { web = "tf-e2e-dummy-write-key" }
