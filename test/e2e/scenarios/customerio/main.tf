@@ -30,8 +30,8 @@ resource "rudderstack_destination_customerio" "cio" {
   }
 }
 
-# api_version deliberately omitted. The schema defaults it to "v1", so the
-# provider sends apiVersion="v1" and the backend stores and echoes it back,
+# api_version deliberately omitted. The schema defaults it to "v2", so the
+# provider sends apiVersion="v2" and the backend stores and echoes it back,
 # closing the round-trip. The drift assertion run.sh performs after apply
 # (terraform plan -detailed-exitcode) must stay at exit 0; a regression that
 # stopped sending the default, or a backend that dropped it, would surface
@@ -39,9 +39,26 @@ resource "rudderstack_destination_customerio" "cio" {
 resource "rudderstack_destination_customerio" "cio_default_api_version" {
   name = "${local.base_name}-default-apiversion"
   config {
-    site_id    = var.customerio_site_id
-    api_key    = var.customerio_api_key
-    datacenter = var.customerio_datacenter
+    site_id                 = var.customerio_site_id
+    api_key                 = var.customerio_api_key
+    datacenter              = var.customerio_datacenter
+    user_id_identifier_type = "id"
+  }
+}
+
+# Exercises the backend's conditional omission of Site ID and API key for a
+# web-device-v2-only destination, including the post-apply no-drift check.
+resource "rudderstack_destination_customerio" "cio_web_device_v2" {
+  name = "${local.base_name}-web-device-v2"
+  config {
+    user_id_identifier_type = "id"
+    connection_mode { web = "device" }
+    # The backend writes useNativeSDK back from connectionMode; declare it so the post-apply plan is empty.
+    use_native_sdk { web = true }
+    sdk_version { web = "v2" }
+    # Dummy is enough: the control plane stores the key but never calls Customer.io with it.
+    write_key { web = "tf-e2e-dummy-write-key" }
+    anonymous_in_app { web = true }
   }
 }
 
@@ -123,7 +140,12 @@ output "event_connection_id" {
   value       = rudderstack_retl_connection_customerio.to_customerio_event.id
 }
 
+output "web_device_v2_destination_id" {
+  description = "ID of the Customer.io web device SDK v2 destination without Site ID or API key."
+  value       = rudderstack_destination_customerio.cio_web_device_v2.id
+}
+
 output "default_api_version_destination_id" {
-  description = "ID of the Customer.io destination created with api_version unset (defaults to v1)."
+  description = "ID of the Customer.io destination created with api_version unset (defaults to v2)."
   value       = rudderstack_destination_customerio.cio_default_api_version.id
 }

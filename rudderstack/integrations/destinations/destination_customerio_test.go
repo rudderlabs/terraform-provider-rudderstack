@@ -35,6 +35,16 @@ var customerioTestConfigs = []c.TestConfig{
 					web = true
 				}
 
+				sdk_version {
+					web = "v2"
+				}
+				write_key {
+					web = "web-write-key"
+				}
+				anonymous_in_app {
+					web = true
+				}
+
 				data_use_in_app {
 					web = true
 				}
@@ -66,13 +76,14 @@ var customerioTestConfigs = []c.TestConfig{
 					"warehouse": "cloud"
 				},
 				"useNativeSDK": {
-					"web": true,
-					"android": false,
-					"ios": false
+					"web": true
 				},
 				"sendPageNameInSDK": {
 					"web": true
 				},
+				"sdkVersion": {"web": "v2"},
+				"writeKey": {"web": "web-write-key"},
+				"anonymousInApp": {"web": true},
 				"dataUseInApp": {
 					"web": true
 				},
@@ -410,7 +421,9 @@ func TestDestinationResourceCustomerIO(t *testing.T) {
 	cmt.AssertDestination(t, "customerio", customerioTestConfigs)
 }
 
-func TestDestinationResourceCustomerIOApiVersionDefault(t *testing.T) {
+// The omitted sdk_version block must not send an empty sdkVersion.web; the
+// exact JSON fixture also guards the existing cloud API version default.
+func TestDestinationResourceCustomerIOApiVersionDefaultAndOmittedSDKVersion(t *testing.T) {
 	cmt.AssertDestination(t, "customerio", []c.TestConfig{
 		{
 			TerraformCreate: `
@@ -464,6 +477,43 @@ func TestDestinationResourceCustomerIOApiVersionV1Override(t *testing.T) {
 			}`,
 		},
 	})
+}
+
+// An existing web device-mode destination with credentials moves to SDK v2 and
+// drops them: the update payload must carry neither siteID nor apiKey.
+func TestDestinationResourceCustomerIOWebDeviceV2Only(t *testing.T) {
+	cmt.AssertDestination(t, "customerio", []c.TestConfig{{
+		TerraformCreate: `
+			site_id = "site-id"
+			api_key = "api-key"
+			connection_mode { web = "device" }
+			user_id_identifier_type = "id"
+		`,
+		APICreate: `{
+			"siteID": "site-id",
+			"apiKey": "api-key",
+			"connectionMode": {"web": "device"},
+			"userIdIdentifierType": "id",
+			"apiVersion": "v2",
+			"datacenter": "US"
+		}`,
+		TerraformUpdate: `
+			connection_mode { web = "device" }
+			sdk_version { web = "v2" }
+			write_key { web = "web-write-key" }
+			anonymous_in_app { web = false }
+			user_id_identifier_type = "id"
+		`,
+		APIUpdate: `{
+			"connectionMode": {"web": "device"},
+			"sdkVersion": {"web": "v2"},
+			"writeKey": {"web": "web-write-key"},
+			"anonymousInApp": {"web": false},
+			"userIdIdentifierType": "id",
+			"apiVersion": "v2",
+			"datacenter": "US"
+		}`,
+	}})
 }
 
 func TestAccDestinationCustomerIO(t *testing.T) {

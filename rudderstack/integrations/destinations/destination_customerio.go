@@ -11,8 +11,8 @@ func init() {
 	commonProperties, commonSchema := GetCommonConfigMeta(supportedSourceTypes)
 
 	properties := []c.ConfigProperty{
-		c.Simple("siteID", "site_id"),
-		c.Simple("apiKey", "api_key"),
+		c.Simple("siteID", "site_id", c.SkipZeroValue),
+		c.Simple("apiKey", "api_key", c.SkipZeroValue),
 		c.Simple("apiVersion", "api_version"),
 		c.Simple("userIdIdentifierType", "user_id_identifier_type", c.SkipZeroValue),
 		c.Simple("deviceTokenEventName", "device_token_event_name", c.SkipZeroValue),
@@ -31,9 +31,12 @@ func init() {
 		c.Simple("connectionMode.cloud", "connection_mode.0.cloud", c.SkipZeroValue),
 		c.Simple("connectionMode.warehouse", "connection_mode.0.warehouse", c.SkipZeroValue),
 		c.Simple("useNativeSDK.web", "use_native_sdk.0.web"),
-		c.Simple("useNativeSDK.android", "use_native_sdk.0.android"),
-		c.Simple("useNativeSDK.ios", "use_native_sdk.0.ios"),
+		c.Simple("useNativeSDK.android", "use_native_sdk.0.android", c.SkipZeroValue),
+		c.Simple("useNativeSDK.ios", "use_native_sdk.0.ios", c.SkipZeroValue),
 		c.Simple("sendPageNameInSDK.web", "send_page_name_in_sdk.0.web"),
+		c.Simple("sdkVersion.web", "sdk_version.0.web", c.SkipZeroValue),
+		c.Simple("writeKey.web", "write_key.0.web", c.SkipZeroValue),
+		c.Simple("anonymousInApp.web", "anonymous_in_app.0.web"),
 		c.Simple("dataUseInApp.web", "data_use_in_app.0.web"),
 		c.Simple("autoTrackDeviceAttributes.android", "auto_track_device_attributes.0.android"),
 		c.Simple("autoTrackDeviceAttributes.ios", "auto_track_device_attributes.0.ios"),
@@ -52,15 +55,15 @@ func init() {
 	schema := map[string]*schema.Schema{
 		"site_id": {
 			Type:             schema.TypeString,
-			Required:         true,
-			Description:      "Enter your Customer.io site ID.",
+			Optional:         true,
+			Description:      "Enter your Customer.io site ID. Required unless connection_mode contains only web = \"device\" and sdk_version.web = \"v2\".",
 			ValidateDiagFunc: c.StringMatchesRegexp("(^\\{\\{.*\\|\\|(.*)\\}\\}$)|(^env[.].+)|^(.{1,100})$"),
 		},
 		"api_key": {
 			Type:             schema.TypeString,
-			Required:         true,
+			Optional:         true,
 			Sensitive:        true,
-			Description:      "Enter your Customer.io API key.",
+			Description:      "Enter your Customer.io API key. Required unless connection_mode contains only web = \"device\".",
 			ValidateDiagFunc: c.StringMatchesRegexp("(^\\{\\{.*\\|\\|(.*)\\}\\}$)|(^env[.].+)|^(.{1,100})$"),
 		},
 		"api_version": {
@@ -73,7 +76,7 @@ func init() {
 		"user_id_identifier_type": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Customer.io identifier that receives the RudderStack `userId` for cloud-mode delivery when `api_version` is `v2`. This setting does not affect device-mode SDK delivery.",
+			Description:      "Customer.io identifier that receives the RudderStack `userId` for cloud-mode delivery when `api_version` is `v2`. Required whenever `api_version` is `v2` (the default), including device-mode-only destinations, although it only affects cloud-mode delivery.",
 			ValidateDiagFunc: c.StringMatchesRegexp("^(id|email|phone|cio_id)$"),
 		},
 		"device_token_event_name": {
@@ -190,6 +193,50 @@ func init() {
 			MaxItems:    1,
 			Optional:    true,
 			Description: "Configure whether to send the page name in SDK mode.",
+			Elem: &schema.Resource{
+				Schema: map[string]*schema.Schema{
+					"web": {
+						Type:     schema.TypeBool,
+						Optional: true,
+					},
+				},
+			},
+		},
+		"sdk_version": {
+			Type:        schema.TypeList,
+			MaxItems:    1,
+			Optional:    true,
+			Description: "Customer.io web device-mode SDK version. v1 loads the legacy snippet using Site ID; v2 loads the Data Pipelines JavaScript client. Omitting this block preserves v1 behavior.",
+			Elem: &schema.Resource{
+				Schema: map[string]*schema.Schema{
+					"web": {
+						Type:             schema.TypeString,
+						Optional:         true,
+						ValidateDiagFunc: c.StringMatchesRegexp("^(v1|v2)$"),
+					},
+				},
+			},
+		},
+		"write_key": {
+			Type:        schema.TypeList,
+			MaxItems:    1,
+			Optional:    true,
+			Description: "Customer.io Data Pipelines write key for web device-mode SDK v2. Required when web uses device mode with sdk_version v2; find it under Data Pipelines > Connections > Sources.",
+			Elem: &schema.Resource{
+				Schema: map[string]*schema.Schema{
+					"web": {
+						Type:             schema.TypeString,
+						Optional:         true,
+						ValidateDiagFunc: c.StringMatchesRegexp("^(.{0,100})$"),
+					},
+				},
+			},
+		},
+		"anonymous_in_app": {
+			Type:        schema.TypeList,
+			MaxItems:    1,
+			Optional:    true,
+			Description: "Show in-app messages to unidentified web visitors with SDK v2. data_use_in_app is the v1 equivalent.",
 			Elem: &schema.Resource{
 				Schema: map[string]*schema.Schema{
 					"web": {

@@ -18,13 +18,16 @@ resource "rudderstack_destination_customerio" "example" {
   config {
     site_id = "customer io site id"
     api_key = "customer io api key"
+    # Omit both for web-device-v2-only; web-device-v1-only still needs site_id, but not api_key.
+    # Device-mode-only destinations still need user_id_identifier_type (or api_version = "v1"), see below.
+    # Any additional connection mode requires both.
 
     # device_token_event_name = ""
 
     # datacenter = "US"
 
     # api_version = "v1" # Cloud-mode delivery only. Defaults to "v2" (unified batch API); set to "v1" for legacy per-endpoint behavior.
-    # user_id_identifier_type = "id" # Cloud-mode delivery only. The RudderStack backend requires this when api_version is "v2"; the provider does not enforce it. Valid values: id, email, phone, cio_id.
+    # user_id_identifier_type = "id" # Used for cloud-mode delivery, but the RudderStack backend requires it whenever api_version is "v2" (the default), including device-mode-only destinations; the provider does not enforce it. Valid values: id, email, phone, cio_id.
 
     # connection_mode {
     #   web       = "device" # web, android and ios accept "cloud" or "device"
@@ -44,9 +47,19 @@ resource "rudderstack_destination_customerio" "example" {
     #   web = true
     # }
 
-    # data_use_in_app {
-    #   web = false
+    # sdk_version {
+    #   web = "v2" # v1 loads the legacy snippet; v2 loads the Data Pipelines JavaScript client.
     # }
+    # write_key {
+    #   web = "customer io data pipelines write key" # Required for web device mode with SDK v2; find it under Data Pipelines > Connections > Sources.
+    # }
+    # anonymous_in_app {
+    #   web = true # v2: show in-app messages to unidentified visitors.
+    # }
+    # data_use_in_app {
+    #   web = false # v1 equivalent of anonymous_in_app.
+    # }
+    # Switching an existing destination from SDK v1 to v2 can change where web events land.
 
     # auto_track_device_attributes {
     #   android = true
@@ -123,13 +136,10 @@ resource "rudderstack_destination_customerio" "example" {
 <a id="nestedblock--config"></a>
 ### Nested Schema for `config`
 
-Required:
-
-- `api_key` (String, Sensitive) Enter your Customer.io API key.
-- `site_id` (String) Enter your Customer.io site ID.
-
 Optional:
 
+- `anonymous_in_app` (Block List, Max: 1) Show in-app messages to unidentified web visitors with SDK v2. data_use_in_app is the v1 equivalent. (see [below for nested schema](#nestedblock--config--anonymous_in_app))
+- `api_key` (String, Sensitive) Enter your Customer.io API key. Required unless connection_mode contains only web = "device".
 - `api_version` (String) Customer.io API version for cloud-mode delivery. Defaults to `v2` for the unified /v2/batch API; set to `v1` for legacy per-endpoint behavior. This setting does not affect device-mode SDK delivery.
 - `auto_track_device_attributes` (Block List, Max: 1) Enable this setting to automatically track device attributes in SDK mode. (see [below for nested schema](#nestedblock--config--auto_track_device_attributes))
 - `background_queue_min_number_of_tasks` (Block List, Max: 1) Configure the minimum number of tasks in the background queue. (see [below for nested schema](#nestedblock--config--background_queue_min_number_of_tasks))
@@ -140,9 +150,20 @@ Optional:
 - `datacenter` (String) Input your Customer.io Data Center. (US or EU)
 - `device_token_event_name` (String) Enter the name of the event that is fired immediately after setting the device token.
 - `event_filtering` (Block List, Max: 1) RudderStack lets you determine which events should be allowed to flow through or blocked. (see [below for nested schema](#nestedblock--config--event_filtering))
+- `sdk_version` (Block List, Max: 1) Customer.io web device-mode SDK version. v1 loads the legacy snippet using Site ID; v2 loads the Data Pipelines JavaScript client. Omitting this block preserves v1 behavior. (see [below for nested schema](#nestedblock--config--sdk_version))
 - `send_page_name_in_sdk` (Block List, Max: 1) Configure whether to send the page name in SDK mode. (see [below for nested schema](#nestedblock--config--send_page_name_in_sdk))
+- `site_id` (String) Enter your Customer.io site ID. Required unless connection_mode contains only web = "device" and sdk_version.web = "v2".
 - `use_native_sdk` (Block List, Max: 1) Enable this setting to send the events through Customer.io's native SDK. (see [below for nested schema](#nestedblock--config--use_native_sdk))
-- `user_id_identifier_type` (String) Customer.io identifier that receives the RudderStack `userId` for cloud-mode delivery when `api_version` is `v2`. This setting does not affect device-mode SDK delivery.
+- `user_id_identifier_type` (String) Customer.io identifier that receives the RudderStack `userId` for cloud-mode delivery when `api_version` is `v2`. Required whenever `api_version` is `v2` (the default), including device-mode-only destinations, although it only affects cloud-mode delivery.
+- `write_key` (Block List, Max: 1) Customer.io Data Pipelines write key for web device-mode SDK v2. Required when web uses device mode with sdk_version v2; find it under Data Pipelines > Connections > Sources. (see [below for nested schema](#nestedblock--config--write_key))
+
+<a id="nestedblock--config--anonymous_in_app"></a>
+### Nested Schema for `config.anonymous_in_app`
+
+Optional:
+
+- `web` (Boolean)
+
 
 <a id="nestedblock--config--auto_track_device_attributes"></a>
 ### Nested Schema for `config.auto_track_device_attributes`
@@ -356,6 +377,14 @@ Optional:
 - `whitelist` (List of String) Enter the event names to be allowlisted.
 
 
+<a id="nestedblock--config--sdk_version"></a>
+### Nested Schema for `config.sdk_version`
+
+Optional:
+
+- `web` (String)
+
+
 <a id="nestedblock--config--send_page_name_in_sdk"></a>
 ### Nested Schema for `config.send_page_name_in_sdk`
 
@@ -372,3 +401,11 @@ Optional:
 - `android` (Boolean)
 - `ios` (Boolean)
 - `web` (Boolean)
+
+
+<a id="nestedblock--config--write_key"></a>
+### Nested Schema for `config.write_key`
+
+Optional:
+
+- `web` (String)
