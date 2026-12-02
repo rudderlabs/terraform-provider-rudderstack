@@ -154,7 +154,7 @@ Optional:
 - `send_page_name_in_sdk` (Block List, Max: 1) Configure whether to send the page name in SDK mode. (see [below for nested schema](#nestedblock--config--send_page_name_in_sdk))
 - `site_id` (String) Enter your Customer.io site ID. Required unless connection_mode contains only web = "device" and sdk_version.web = "v2".
 - `use_native_sdk` (Block List, Max: 1) Enable this setting to send the events through Customer.io's native SDK. (see [below for nested schema](#nestedblock--config--use_native_sdk))
-- `user_id_identifier_type` (String) Customer.io identifier that receives the RudderStack `userId` for cloud-mode delivery when `api_version` is `v2`. This setting does not affect device-mode SDK delivery.
+- `user_id_identifier_type` (String) Customer.io identifier that receives the RudderStack `userId` for cloud-mode delivery when `api_version` is `v2`. Required whenever `api_version` is `v2` (the default), including device-mode-only destinations, although it only affects cloud-mode delivery.
 - `write_key` (Block List, Max: 1) Customer.io Data Pipelines write key for web device-mode SDK v2. Required when web uses device mode with sdk_version v2; find it under Data Pipelines > Connections > Sources. (see [below for nested schema](#nestedblock--config--write_key))
 
 <a id="nestedblock--config--anonymous_in_app"></a>

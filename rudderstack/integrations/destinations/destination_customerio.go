@@ -76,7 +76,7 @@ func init() {
 		"user_id_identifier_type": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Customer.io identifier that receives the RudderStack `userId` for cloud-mode delivery when `api_version` is `v2`. This setting does not affect device-mode SDK delivery.",
+			Description:      "Customer.io identifier that receives the RudderStack `userId` for cloud-mode delivery when `api_version` is `v2`. Required whenever `api_version` is `v2` (the default), including device-mode-only destinations, although it only affects cloud-mode delivery.",
 			ValidateDiagFunc: c.StringMatchesRegexp("^(id|email|phone|cio_id)$"),
 		},
 		"device_token_event_name": {
