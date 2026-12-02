@@ -479,15 +479,32 @@ func TestDestinationResourceCustomerIOApiVersionV1Override(t *testing.T) {
 	})
 }
 
+// An existing web device-mode destination with credentials moves to SDK v2 and
+// drops them: the update payload must carry neither siteID nor apiKey.
 func TestDestinationResourceCustomerIOWebDeviceV2Only(t *testing.T) {
-	terraformConfig := `
+	cmt.AssertDestination(t, "customerio", []c.TestConfig{{
+		TerraformCreate: `
+			site_id = "site-id"
+			api_key = "api-key"
+			connection_mode { web = "device" }
+			user_id_identifier_type = "id"
+		`,
+		APICreate: `{
+			"siteID": "site-id",
+			"apiKey": "api-key",
+			"connectionMode": {"web": "device"},
+			"userIdIdentifierType": "id",
+			"apiVersion": "v2",
+			"datacenter": "US"
+		}`,
+		TerraformUpdate: `
 			connection_mode { web = "device" }
 			sdk_version { web = "v2" }
 			write_key { web = "web-write-key" }
 			anonymous_in_app { web = false }
 			user_id_identifier_type = "id"
-	`
-	apiConfig := `{
+		`,
+		APIUpdate: `{
 			"connectionMode": {"web": "device"},
 			"sdkVersion": {"web": "v2"},
 			"writeKey": {"web": "web-write-key"},
@@ -495,12 +512,7 @@ func TestDestinationResourceCustomerIOWebDeviceV2Only(t *testing.T) {
 			"userIdIdentifierType": "id",
 			"apiVersion": "v2",
 			"datacenter": "US"
-	}`
-	cmt.AssertDestination(t, "customerio", []c.TestConfig{{
-		TerraformCreate: terraformConfig,
-		APICreate:       apiConfig,
-		TerraformUpdate: terraformConfig,
-		APIUpdate:       apiConfig,
+		}`,
 	}})
 }
 
