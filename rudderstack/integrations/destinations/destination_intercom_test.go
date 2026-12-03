@@ -17,6 +17,7 @@ var intercomTestConfigs = []c.TestConfig{
 					web = true
 					ios = true
 				}
+				update_last_request_at = false
 			`,
 		APICreate: `{
 				"appId": "app-id",
@@ -25,7 +26,7 @@ var intercomTestConfigs = []c.TestConfig{
 					"web": true,
 					"ios": true
 				},				
-				"updateLastRequestAt": true
+				"updateLastRequestAt": false
 			}`,
 		TerraformUpdate: `
 				app_id = "app-id"
@@ -37,7 +38,7 @@ var intercomTestConfigs = []c.TestConfig{
 					blacklist = [ "one", "two", "three" ]
 				}
 				send_anonymous_id = true
-				update_last_request_at = false
+				update_last_request_at = true
 				consent_management {
 					web = [
 						{
@@ -123,6 +124,7 @@ var intercomTestConfigs = []c.TestConfig{
 		APIUpdate: `{
 				"appId": "app-id",
 				"apiKey": "api-key",
+				"updateLastRequestAt": true,
 				"useNativeSDK": {
 					"android": true
 				},				

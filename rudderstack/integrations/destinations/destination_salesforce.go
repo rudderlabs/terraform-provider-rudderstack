@@ -14,7 +14,7 @@ func init() {
 		c.Simple("userName", "user_name"),
 		c.Simple("password", "password"),
 		c.Simple("initialAccessToken", "initial_access_token"),
-		c.Simple("mapProperties", "map_properties", c.SkipZeroValue),
+		c.Simple("mapProperties", "map_properties"),
 		c.Simple("sandbox", "sandbox", c.SkipZeroValue),
 		c.Simple("useContactId", "use_contact_id", c.SkipZeroValue),
 	}
