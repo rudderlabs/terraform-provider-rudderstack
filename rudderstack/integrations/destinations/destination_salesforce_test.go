@@ -14,6 +14,7 @@ var salesforceTestConfigs = []c.TestConfig{
 				user_name = "user"
 				password = "pwd"
 				initial_access_token = "token"
+				map_properties = true
 			`,
 		APICreate: `{
 				"userName": "user",
