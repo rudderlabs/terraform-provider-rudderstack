@@ -1,5 +1,22 @@
 # Changelog
 
+## [5.1.0](https://github.com/rudderlabs/terraform-provider-rudderstack/compare/v5.0.3...v5.1.0) (2026-12-03)
+
+
+### Features
+
+* **customerio:** support web device SDK v2 in Terraform ([#363](https://github.com/rudderlabs/terraform-provider-rudderstack/issues/363)) ([a9ca7d1](https://github.com/rudderlabs/terraform-provider-rudderstack/commit/a9ca7d1b4722f820063fd8f86ca67efe0a319ae2))
+
+
+### Bug Fixes
+
+* send false for intercom update_last_request_at and salesforce map_properties ([#364](https://github.com/rudderlabs/terraform-provider-rudderstack/issues/364)) ([0af37bf](https://github.com/rudderlabs/terraform-provider-rudderstack/commit/0af37bfc433ef179bca0152cc25f9e31edd3ae4c))
+
+
+### Miscellaneous
+
+* run all e2e suites when go.mod changes ([#359](https://github.com/rudderlabs/terraform-provider-rudderstack/issues/359)) ([cd2d8d6](https://github.com/rudderlabs/terraform-provider-rudderstack/commit/cd2d8d63c459ede9ece43b379e55e3ce0fd55254))
+
 ## [5.0.3](https://github.com/rudderlabs/terraform-provider-rudderstack/compare/v5.0.2...v5.0.3) (2026-11-16)
 
 
