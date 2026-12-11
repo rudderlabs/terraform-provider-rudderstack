@@ -34,3 +34,4 @@
 ## INT-7840 — Generator fixtures must not expect sensitive values
 
 - `cmd/generatetf/generator/generator.go::generateBlock` skips schema fields marked `Sensitive`; `TestGeneratorTerraform` failed in CI when its Redshift `password` and Facebook Pixel `access_token` expectations still contained API secrets. Keep generated-HCL fixtures aligned with this omission policy and cover required sensitive fields without exposing API secrets.
+- HTTP v2 live CRUD acceptance failed on an authenticated update using a placeholder `rudder_account_id`: the API returned 400 because no such account existed in the workspace. Keep live create/update fixtures unauthenticated unless a real linked account is available; cover authenticated account-ID serialization with mock/unit tests instead.
