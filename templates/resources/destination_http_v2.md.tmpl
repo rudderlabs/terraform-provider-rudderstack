@@ -1,0 +1,33 @@
+---
+page_title: "rudderstack_destination_http_v2 Resource - terraform-provider-rudderstack"
+subcategory: ""
+description: |-
+
+---
+
+# rudderstack_destination_http_v2 (Resource)
+
+This resource manages an HTTP destination on definition version 2. It uses JSONata request templates and optional event-specific overrides. When authentication is enabled, set `rudder_account_id` to an existing HTTP account; credentials are configured on the account, not on this destination. Avoid literal authorization tokens in `headers`: although Terraform marks the entire header list sensitive and the generator excludes it from HCL output, Terraform state can still contain its values. See the [HTTP destination documentation](https://www.rudderstack.com/docs/destinations/streaming-destinations/http/).
+
+## Upgrading from `rudderstack_destination_http`
+
+The v1 resource is not upgraded automatically. First upgrade the existing destination to version 2 in the RudderStack UI and configure its v2 fields there. Then remove only the old Terraform state entry (this does **not** delete the remote destination):
+
+```sh
+terraform state rm 'rudderstack_destination_http.example'
+```
+
+Replace the v1 HCL resource with `rudderstack_destination_http_v2` and its v2 configuration, then import the same destination ID:
+
+```sh
+terraform import 'rudderstack_destination_http_v2.example' '<destination-id>'
+terraform plan
+```
+
+The provider rejects importing an HTTP v1 ID as HTTP v2. For JSON/XML, explicitly set `max_batch_size`; console defaults are not applied to API requests made by Terraform.
+
+## Example Usage
+
+{{tffile "examples/destination_http_v2.tf"}}
+
+{{ .SchemaMarkdown | trimspace }}

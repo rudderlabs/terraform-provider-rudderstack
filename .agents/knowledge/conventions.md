@@ -86,3 +86,10 @@
 
 - Google Ads keeps `use_native_sdk` unchanged and adds `connection_mode.web` as an independent Optional field constrained to `device`; map it with `c.Simple("connectionMode.web", "connection_mode.0.web", c.SkipZeroValue)`.
 - Do not infer the upstream UI's device-mode default in Terraform with `Default`, `Computed`, or `SimpleWithDefault`. Omitting `connection_mode` must leave `connectionMode` absent from the API payload, matching Spotify Pixel and the provider-wide connection-mode convention.
+
+## INT-7840 — HTTP v2 resource contract
+
+- Keep `http_v2` separate from the existing v1 `http` registry entry: HTTP v2 uses the current upstream v2 config schema, not a composition of the v1 metadata. Its API type is still `HTTP` but its definition version is 2; exclude legacy credential fields and use `rudder_account_id` when `authentication_enabled` is true. Reuse only v1's `api_url` validator.
+- Require explicit `method`, `format`, `request_body_template`, `supported_message_types`, and `authentication_enabled`; do not copy UI-only defaults into Terraform. `max_batch_size` is conditional on JSON/XML formats, not FORM.
+- HTTP v2 exceptionally exposes source-scoped `one_trust_cookie_categories` and `ketch_consent_purposes` alongside common `consent_management`, as required by its schema. Keep those standalone fields local to HTTP v2 rather than altering the shared consent helper or v1.
+- Represent `event_overrides` as repeated blocks with optional nested fields; preserve JSONata templates as strings without provider-side validation. Keep its override conversion and custom validation local to HTTP v2 rather than changing shared `ArrayWithObjects` or adding general `ConfigMeta` hooks.

@@ -532,15 +532,19 @@ func generateBlock(name string, data map[string]interface{}, configSchema map[st
 	for _, k := range keys {
 		v := data[k]
 		if sch, ok := configSchema[k]; ok {
-			// state objects are actually lists with a single object item
+			if sch.Sensitive {
+				continue // API responses may include credentials; never emit them into HCL.
+			}
 			if r, ok := sch.Elem.(*schema.Resource); ok && sch.Type == schema.TypeList && sch.ConfigMode != schema.SchemaConfigModeAttr {
-				if l, ok := v.([]interface{}); ok && len(l) > 0 {
-					if value, ok := l[0].(map[string]interface{}); ok {
-						kBlock, err := generateBlock(k, value, r.Schema)
-						if err != nil {
-							return nil, err
+				if l, ok := v.([]interface{}); ok {
+					for _, item := range l {
+						if value, ok := item.(map[string]interface{}); ok {
+							kBlock, err := generateBlock(k, value, r.Schema)
+							if err != nil {
+								return nil, err
+							}
+							body.AppendBlock(kBlock)
 						}
-						body.AppendBlock(kBlock)
 					}
 				}
 			} else {
@@ -607,6 +611,14 @@ func ctyValue(x interface{}) cty.Value {
 					attrs[k] = cty.ListValEmpty(elemType)
 					values[i] = cty.ObjectVal(attrs)
 				}
+			}
+		}
+		// HCL lists can contain object expressions with different optional fields.
+		// cty.ListVal requires identical element types and panics for those lists;
+		// a tuple preserves both the original object shapes and their order in HCL.
+		for _, val := range values[1:] {
+			if !val.Type().Equals(values[0].Type()) {
+				return cty.TupleVal(values)
 			}
 		}
 		return cty.ListVal(values)
