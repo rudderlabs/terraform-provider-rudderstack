@@ -1,6 +1,7 @@
 package destinations_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -35,8 +36,7 @@ var httpV2TestConfigs = []c.TestConfig{{
 	}`,
 	TerraformUpdate: `
 		api_url = "https://example.com/events"
-		authentication_enabled = true
-		rudder_account_id = "account-123"
+		authentication_enabled = false
 		method = "PATCH"
 		format = "XML"
 		max_batch_size = "10"
@@ -72,8 +72,7 @@ var httpV2TestConfigs = []c.TestConfig{{
 	`,
 	APIUpdate: `{
 		"apiUrl":"https://example.com/events",
-		"authenticationEnabled":true,
-		"rudderAccountId":"account-123",
+		"authenticationEnabled":false,
 		"method":"PATCH",
 		"format":"XML",
 		"maxBatchSize":"10",
@@ -95,6 +94,15 @@ var httpV2TestConfigs = []c.TestConfig{{
 
 func TestDestinationResourceHTTPV2(t *testing.T) {
 	cmt.AssertDestination(t, "http_v2", httpV2TestConfigs)
+}
+
+// Exercise authenticated writes with a mock: live E2E cannot reference an account
+// that has not been provisioned in the workspace.
+func TestDestinationResourceHTTPV2WithAccount(t *testing.T) {
+	cfg := httpV2TestConfigs[0]
+	cfg.TerraformUpdate = strings.Replace(cfg.TerraformUpdate, "authentication_enabled = false", "authentication_enabled = true\n\t\trudder_account_id = \"account-123\"", 1)
+	cfg.APIUpdate = strings.Replace(cfg.APIUpdate, `"authenticationEnabled":false`, `"authenticationEnabled":true,"rudderAccountId":"account-123"`, 1)
+	cmt.AssertDestination(t, "http_v2", []c.TestConfig{cfg})
 }
 
 func TestAccDestinationHttpV2(t *testing.T) {
