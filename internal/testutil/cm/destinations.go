@@ -25,6 +25,7 @@ func AssertDestination(t *testing.T, destination string, testConfigs []configs.T
 
 	destinations.On("Create", mock.Anything, mock.MatchedBy(func(d *client.Destination) bool {
 		return d.Type == cm.APIType &&
+			d.Version == int64(cm.Version) &&
 			d.ID == "" &&
 			d.Name == "example" &&
 			d.IsEnabled &&
@@ -41,6 +42,7 @@ func AssertDestination(t *testing.T, destination string, testConfigs []configs.T
 
 	destinations.On("Update", mock.Anything, mock.MatchedBy(func(d *client.Destination) bool {
 		return d.Type == cm.APIType &&
+			d.Version == int64(cm.Version) &&
 			d.ID == "some-id" &&
 			d.Name == "example-updated" &&
 			d.IsEnabled &&

@@ -9,15 +9,6 @@ import (
 func init() {
 	supportedSourceTypes := []string{"android", "androidKotlin", "ios", "iosSwift", "web", "unity", "amp", "cloud", "warehouse", "reactnative", "flutter", "cordova", "shopify"}
 	commonProperties, commonSchema := GetCommonConfigMeta(supportedSourceTypes)
-	// IP-based endpoints (e.g. https://10.0.0.1/webhook) are intentionally not supported;
-	// only domain-name URLs are allowed to reduce misconfiguration risk.
-	httpURLPattern := `^(https?://)([a-zA-Z0-9-]{1,63}\.)+[a-zA-Z]{2,}(:(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5]\d{4}|[1-9]\d{1,3}))?(/.*)?$`
-	// Go's regexp (RE2) doesn't support negative lookaheads, so we split the
-	// source schema's single URL pattern into a positive match + two negative
-	// matches to block ngrok and localhost URLs.
-	httpNgrokPattern := `^https?://[^/]*\.ngrok\.io(?:[:/].*)?$`
-	httpLocalhostPattern := `^https?://(?:localhost[^/:]*|[^/]*\.localhost[^/:]*)(?:[:/].*)?$`
-
 	properties := []c.ConfigProperty{
 		c.Simple("apiUrl", "api_url"),
 		c.Simple("auth", "auth"),
@@ -72,14 +63,10 @@ func init() {
 
 	schema := map[string]*schema.Schema{
 		"api_url": {
-			Type:        schema.TypeString,
-			Required:    true,
-			Description: "Enter the base URL for your HTTP endpoint.",
-			ValidateDiagFunc: c.ValidateAll(
-				c.StringMatchesRegexp(httpURLPattern),
-				c.StringNotMatchesRegexp(httpNgrokPattern),
-				c.StringNotMatchesRegexp(httpLocalhostPattern),
-			),
+			Type:             schema.TypeString,
+			Required:         true,
+			Description:      "Enter the base URL for your HTTP endpoint.",
+			ValidateDiagFunc: validateHTTPURL,
 		},
 		"auth": {
 			Type:             schema.TypeString,

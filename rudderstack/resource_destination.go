@@ -36,6 +36,15 @@ func resourceDestinationCustomizeDiff(cm configs.ConfigMeta) schema.CustomizeDif
 			return nil
 		}
 
+		if cm.APIType == "HTTP" && cm.Version == 2 {
+			if config, ok := d.Get("config.0").(map[string]interface{}); ok {
+				config = destinations.HTTPV2OverrideConfig(config, d.GetRawConfig())
+				if err := destinations.ValidateHTTPV2Config(config, func(key string) bool { return d.NewValueKnown("config.0." + key) }); err != nil {
+					return err
+				}
+			}
+		}
+
 		consentManagement := d.Get("config.0.consent_management.0")
 		if consentManagement == nil {
 			return nil
@@ -189,6 +198,21 @@ func resourceDestinationDelete(cm configs.ConfigMeta) schema.DeleteContextFunc {
 
 func resourceDestinationImportState(cm configs.ConfigMeta) schema.StateContextFunc {
 	return func(ctx context.Context, d *schema.ResourceData, m interface{}) ([]*schema.ResourceData, error) {
+		if cm.APIType == "HTTP" && cm.Version == 2 {
+			c, ok := m.(*Client)
+			if !ok {
+				return nil, fmt.Errorf("API client is not configured")
+			}
+
+			destination, err := c.Destinations.Get(ctx, d.Id())
+			if err != nil {
+				return nil, fmt.Errorf("could not import destination: %w", err)
+			}
+			if destination.Type != "HTTP" || destination.Version != 2 {
+				return nil, fmt.Errorf("cannot import destination %q as HTTP v2: got type %q, version %d", d.Id(), destination.Type, destination.Version)
+			}
+		}
+
 		diagnostics := resourceDestinationRead(cm)(ctx, d, m)
 		if diagnostics.HasError() {
 			for _, diagnostic := range diagnostics {
@@ -210,6 +234,9 @@ func populateDestinationFromState(cm configs.ConfigMeta, destination *client.Des
 	destination.IsEnabled = d.Get("enabled").(bool)
 
 	if c := d.Get("config.0"); c != nil {
+		if cm.APIType == "HTTP" && cm.Version == 2 {
+			c = destinations.HTTPV2OverrideConfig(c.(map[string]interface{}), d.GetRawConfig())
+		}
 		state, err := json.Marshal(c)
 		if err != nil {
 			return err

@@ -30,3 +30,8 @@
 
 - `client.Account.Definition.Type` uses the lowercase Terraform destination key, such as `linkedin_ads`, `bingads_offline_conversions`, or `google_adwords_offline_conversions`. Earlier `no OAuth account found` failures from `internal/testutil/acc/oauth_destinations.go::resolveOAuthAccountID` occurred because those accounts were not yet connected in the dev workspace, not because the lookup used the wrong namespace.
 - The live API config comparison is subset-based, but it does not suppress the Terraform SDK's automatic post-apply empty-plan check. Live acceptance fixtures must round-trip through API reads: omit unsupported explicit options, keep immutable update values unchanged, and configure backend-omitted boolean defaults to the read-back zero value when outbound serialization still needs coverage.
+
+## INT-7840 — Generator fixtures must not expect sensitive values
+
+- `cmd/generatetf/generator/generator.go::generateBlock` skips schema fields marked `Sensitive`; `TestGeneratorTerraform` failed in CI when its Redshift `password` and Facebook Pixel `access_token` expectations still contained API secrets. Keep generated-HCL fixtures aligned with this omission policy and cover required sensitive fields without exposing API secrets.
+- HTTP v2 live CRUD acceptance failed on an authenticated update using a placeholder `rudder_account_id`: the API returned 400 because no such account existed in the workspace. Keep live create/update fixtures unauthenticated unless a real linked account is available; cover authenticated account-ID serialization with mock/unit tests instead.

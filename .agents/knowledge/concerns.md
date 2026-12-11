@@ -76,3 +76,7 @@
 
 - Singular `src/configurations/destinations/singular/db-config.json` currently omits `connectionMode` from `destConfig.web`, even though `supportedConnectionModes.web = ["cloud"]` and `schema.json` allows `connectionMode.web`; the Terraform provider includes `connection_mode.web` and this runtime no-op gap is tracked separately in `rudder-integrations-config`.
 - Singular `match_id.unity` is deliberately sent in the nested API-validated shape (`match_id: { unity: ... }`); backend `getDestinationConfigForSource` later flattens `match_id[sourceType]` to the transformer's flat `Config.match_id` runtime value.
+
+## INT-7840 — HTTP v2 override block normalization
+
+- Terraform Plugin SDK normalizes absent optional nested collections in repeated `event_overrides` blocks to empty slices after refresh. The HTTP v2 adapter therefore omits empty optional arrays on API writes; explicitly empty arrays cannot currently round-trip distinctly from omitted ones without changing the Terraform representation or adding presence markers. A `ConfigModeAttr` list of heterogeneous override objects is not a substitute: SDK object validation requires every declared element attribute even when marked Optional.
