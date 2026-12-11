@@ -169,7 +169,6 @@ resource "rudderstack_destination_redshift" "dst_id-redshift" {
     enable_sse         = true
     host               = "example.com"
     namespace          = "example-namespace"
-    password           = "example-password"
     port               = "5439"
     use_rudder_storage = false
     user               = "example-user"
@@ -179,7 +178,6 @@ resource "rudderstack_destination_redshift" "dst_id-redshift" {
 resource "rudderstack_destination_facebook_pixel" "dst_id-facebook-pixel" {
   name = "name-facebook-pixel"
   config {
-    access_token             = "facebook access token"
     advanced_mapping         = true
     blacklist_pii_properties = []
     consent_management {
@@ -239,6 +237,9 @@ resource "rudderstack_connection" "cnxn_id-connection-2" {
 	data, err := generator.GenerateTerraform(sources, destinations, connections, nil, nil)
 	require.NoError(t, err)
 	assert.Equal(t, expected, string(data))
+	// API responses contain credentials, but generated HCL must not expose them.
+	assert.NotContains(t, string(data), "example-password")
+	assert.NotContains(t, string(data), "facebook access token")
 }
 
 // TestGeneratorTerraformNestedListInListOfObjects tests ctyValue handling for a list of objects
