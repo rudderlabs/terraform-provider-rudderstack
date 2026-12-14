@@ -3,12 +3,15 @@ package rudderstack
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"testing"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -294,4 +297,148 @@ func TestStoreDestinationToState_PreservesRedactedSecret(t *testing.T) {
 
 	assert.Equal(t, "shh", d.Get("config.0.api_secret"), "redacted secret must be preserved from state")
 	assert.Equal(t, "pub", d.Get("config.0.api_key"))
+}
+
+// recordingDestinations stores what Create sends and serves it from Get.
+type recordingDestinations struct {
+	DestinationsService
+	stored *client.Destination
+}
+
+func (r *recordingDestinations) Create(_ context.Context, d *client.Destination) (*client.Destination, error) {
+	created := *d
+	created.ID = "dst-1"
+	r.stored = &created
+	return &created, nil
+}
+
+func (r *recordingDestinations) Get(_ context.Context, _ string) (*client.Destination, error) {
+	return r.stored, nil
+}
+
+func (r *recordingDestinations) Delete(_ context.Context, _ string) error { return nil }
+
+func TestResourceDestinationRead_RejectsOtherDefinitionVersion(t *testing.T) {
+	cm := configs.ConfigMeta{
+		APIType:      "TEST",
+		Version:      1,
+		ConfigSchema: map[string]*schema.Schema{"api_key": {Type: schema.TypeString, Optional: true}},
+		Properties:   []configs.ConfigProperty{configs.Simple("apiKey", "api_key")},
+	}
+
+	for _, tc := range []struct {
+		name          string
+		remoteVersion int64
+		wantErr       bool
+	}{
+		{name: "same version", remoteVersion: 1},
+		{name: "upgraded to another version", remoteVersion: 2, wantErr: true},
+		{name: "version omitted by the backend", remoteVersion: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := &Client{Destinations: &recordingDestinations{stored: &client.Destination{
+				ID: "dst-1", Type: "TEST", Version: tc.remoteVersion, Name: "n", Config: json.RawMessage(`{"apiKey":"k"}`),
+			}}}
+
+			d := schema.TestResourceDataRaw(t, resourceDestinationSchema(cm), map[string]interface{}{"name": "n"})
+			d.SetId("dst-1")
+			diags := resourceDestinationRead(cm)(context.Background(), d, m)
+			assert.Equal(t, "dst-1", d.Id(), "the ID must never be cleared: that would plan a duplicate create")
+
+			imported := schema.TestResourceDataRaw(t, resourceDestinationSchema(cm), map[string]interface{}{})
+			imported.SetId("dst-1")
+			_, importErr := resourceDestinationImportState(cm)(context.Background(), imported, m)
+
+			if !tc.wantErr {
+				require.False(t, diags.HasError(), "%v", diags)
+				require.NoError(t, importErr)
+				assert.Equal(t, "k", d.Get("config.0.api_key"))
+				return
+			}
+			require.True(t, diags.HasError())
+			assert.Contains(t, diags[0].Summary, "is on definition version 2, but this resource manages version 1")
+			require.Error(t, importErr)
+			assert.Contains(t, importErr.Error(), "definition version 2")
+		})
+	}
+}
+
+// NormalizeConfig sees the raw HCL config, so it can drop attributes the user
+// omitted (d.Get reports them as zero values). ValidateConfig must run on the
+// normalized config at plan time, and the API payload must be built from it.
+func TestResourceDestinationConfigHooks(t *testing.T) {
+	cm := configs.ConfigMeta{
+		APIType: "TEST",
+		Version: 1,
+		ConfigSchema: map[string]*schema.Schema{
+			"note": {Type: schema.TypeString, Optional: true},
+			"tags": {Type: schema.TypeList, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}},
+		},
+		Properties: []configs.ConfigProperty{configs.Simple("note", "note"), configs.Simple("tags", "tags")},
+		NormalizeConfig: func(config map[string]interface{}, raw cty.Value) map[string]interface{} {
+			if raw.IsNull() || !raw.IsKnown() {
+				return config
+			}
+			block := raw.GetAttr("config").Index(cty.NumberIntVal(0))
+			out := map[string]interface{}{}
+			for key, value := range config {
+				if !block.GetAttr(key).IsNull() {
+					out[key] = value
+				}
+			}
+			return out
+		},
+		ValidateConfig: func(config map[string]interface{}, known func(string) bool) error {
+			if _, ok := config["note"]; !ok && known("note") {
+				return fmt.Errorf("note must be set")
+			}
+			return nil
+		},
+	}
+
+	destinations := &recordingDestinations{}
+	resource.UnitTest(t, resource.TestCase{
+		ProviderFactories: map[string]func() (*schema.Provider, error){
+			"rudderstack": func() (*schema.Provider, error) {
+				return &schema.Provider{
+					ConfigureContextFunc: func(_ context.Context, _ *schema.ResourceData) (interface{}, diag.Diagnostics) {
+						return &Client{Destinations: destinations}, nil
+					},
+					ResourcesMap: map[string]*schema.Resource{"rudderstack_destination_test": resourceDestination(cm)},
+				}, nil
+			},
+		},
+		Steps: []resource.TestStep{
+			{
+				// d.Get reports note = "", which only the raw config shows as omitted.
+				Config: `
+					resource "rudderstack_destination_test" "example" {
+						name = "test-destination"
+						config {
+							tags = ["a"]
+						}
+					}
+				`,
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile("note must be set"),
+			},
+			{
+				Config: `
+					resource "rudderstack_destination_test" "example" {
+						name = "test-destination"
+						config {
+							note = "x"
+						}
+					}
+				`,
+				Check: func(_ *terraform.State) error {
+					// Without NormalizeConfig the omitted list would be sent as "tags": [].
+					if got := string(destinations.stored.Config); got != `{"note":"x"}` {
+						return fmt.Errorf("API config = %s, want {\"note\":\"x\"}", got)
+					}
+					return nil
+				},
+			},
+		},
+	})
 }

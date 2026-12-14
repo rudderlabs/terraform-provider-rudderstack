@@ -86,3 +86,8 @@
 
 - Google Ads keeps `use_native_sdk` unchanged and adds `connection_mode.web` as an independent Optional field constrained to `device`; map it with `c.Simple("connectionMode.web", "connection_mode.0.web", c.SkipZeroValue)`.
 - Do not infer the upstream UI's device-mode default in Terraform with `Default`, `Computed`, or `SimpleWithDefault`. Omitting `connection_mode` must leave `connectionMode` absent from the API payload, matching Spotify Pixel and the provider-wide connection-mode convention.
+
+## INT-7840 — Destination definition versions
+
+- Keep `rudderstack/resource_destination.go` free of `cm.APIType` or `cm.Version` branches. Behaviour specific to one destination goes in its `ConfigMeta` through `NormalizeConfig` (raw-config-aware rewrite before validation and serialization) or `ValidateConfig` (plan-time cross-field rules). See `.specs/terraform-provider-destination-version-support.md` §13.
+- `resourceDestinationRead` rejects a remote `version` that differs from `ConfigMeta.Version`, so the shared mock in `internal/testutil/cm/destinations.go` echoes `cm.Version` in every response. Hand-written fakes must return the matching version, or leave it 0.

@@ -36,6 +36,18 @@ func resourceDestinationCustomizeDiff(cm configs.ConfigMeta) schema.CustomizeDif
 			return nil
 		}
 
+		if cm.ValidateConfig != nil {
+			if config, ok := d.Get("config.0").(map[string]interface{}); ok {
+				if cm.NormalizeConfig != nil {
+					config = cm.NormalizeConfig(config, d.GetRawConfig())
+				}
+				known := func(key string) bool { return d.NewValueKnown("config.0." + key) }
+				if err := cm.ValidateConfig(config, known); err != nil {
+					return err
+				}
+			}
+		}
+
 		consentManagement := d.Get("config.0.consent_management.0")
 		if consentManagement == nil {
 			return nil
@@ -134,6 +146,17 @@ func resourceDestinationRead(cm configs.ConfigMeta) schema.ReadContextFunc {
 			return diag.FromErr(err)
 		}
 
+		// A destination upgraded to another definition version (e.g. in the UI)
+		// can't be managed by this resource: reading it would drop fields its
+		// schema doesn't know, and an update would send this version back. Fail
+		// instead of clearing the ID, which would plan a duplicate create. 0 means
+		// the backend omitted the version; nothing to compare.
+		if destination.Version != 0 && destination.Version != int64(cm.Version) {
+			return diag.Errorf("destination %q is on definition version %d, but this resource manages version %d: "+
+				"run `terraform state rm` on this resource, then import the destination ID into the resource for version %d",
+				id, destination.Version, cm.Version, destination.Version)
+		}
+
 		if err := storeDestinationToState(cm, destination, d); err != nil {
 			return diag.FromErr(err)
 		}
@@ -210,6 +233,9 @@ func populateDestinationFromState(cm configs.ConfigMeta, destination *client.Des
 	destination.IsEnabled = d.Get("enabled").(bool)
 
 	if c := d.Get("config.0"); c != nil {
+		if config, ok := c.(map[string]interface{}); ok && cm.NormalizeConfig != nil {
+			c = cm.NormalizeConfig(config, d.GetRawConfig())
+		}
 		state, err := json.Marshal(c)
 		if err != nil {
 			return err
