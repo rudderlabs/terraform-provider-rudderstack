@@ -243,7 +243,7 @@ func populateDestinationFromState(cm configs.ConfigMeta, destination *client.Des
 }
 
 // rawConfigBlock returns the raw HCL of the resource's config block, or null
-// when it is absent. At plan time the block itself may be unknown.
+// when it is absent.
 func rawConfigBlock(raw cty.Value) cty.Value {
 	null := cty.NullVal(cty.DynamicPseudoType)
 	if raw.IsNull() || !raw.IsKnown() || !raw.Type().IsObjectType() || !raw.Type().HasAttribute("config") {

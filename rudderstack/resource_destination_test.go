@@ -377,7 +377,7 @@ func TestResourceDestinationNormalizeConfig(t *testing.T) {
 		},
 		Properties: []configs.ConfigProperty{configs.Simple("note", "note"), configs.Simple("tags", "tags")},
 		NormalizeConfig: func(config map[string]interface{}, block cty.Value) map[string]interface{} {
-			if block.IsNull() || !block.IsKnown() {
+			if block.IsNull() {
 				return config
 			}
 			out := map[string]interface{}{}
