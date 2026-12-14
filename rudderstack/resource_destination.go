@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/tidwall/sjson"
@@ -222,12 +221,6 @@ func populateDestinationFromState(cm configs.ConfigMeta, destination *client.Des
 	destination.IsEnabled = d.Get("enabled").(bool)
 
 	if c := d.Get("config.0"); c != nil {
-		if config, ok := c.(map[string]interface{}); ok && cm.NormalizeConfig != nil {
-			// A nil result would serialize as {} and wipe the remote config.
-			if normalized := cm.NormalizeConfig(config, rawConfigBlock(d.GetRawConfig())); normalized != nil {
-				c = normalized
-			}
-		}
 		state, err := json.Marshal(c)
 		if err != nil {
 			return err
@@ -240,20 +233,6 @@ func populateDestinationFromState(cm configs.ConfigMeta, destination *client.Des
 	}
 
 	return nil
-}
-
-// rawConfigBlock returns the raw HCL of the resource's config block, or null
-// when it is absent.
-func rawConfigBlock(raw cty.Value) cty.Value {
-	null := cty.NullVal(cty.DynamicPseudoType)
-	if raw.IsNull() || !raw.IsKnown() || !raw.Type().IsObjectType() || !raw.Type().HasAttribute("config") {
-		return null
-	}
-	blocks := raw.GetAttr("config")
-	if blocks.IsNull() || !blocks.IsKnown() || !blocks.CanIterateElements() || blocks.LengthInt() == 0 {
-		return null
-	}
-	return blocks.Index(cty.NumberIntVal(0))
 }
 
 func storeDestinationToState(cm configs.ConfigMeta, destination *client.Destination, d *schema.ResourceData) error {

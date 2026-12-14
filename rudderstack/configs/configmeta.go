@@ -1,7 +1,6 @@
 package configs
 
 import (
-	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -17,12 +16,6 @@ type ConfigMeta struct {
 	Properties     []ConfigProperty
 	SettingsSchema map[string]*schema.Schema
 	Settings       []ConfigProperty
-
-	// NormalizeConfig (destinations only) rewrites config before it is serialized for
-	// the API; see .specs/terraform-provider-destination-version-support.md §13.
-	// rawConfig is the raw HCL of the config block (null if absent), which keeps
-	// omitted vs explicitly empty apart. Return a new map; don't mutate config.
-	NormalizeConfig func(config map[string]interface{}, rawConfig cty.Value) map[string]interface{}
 }
 
 // SensitiveConfigPaths returns the terraform state paths of every Sensitive

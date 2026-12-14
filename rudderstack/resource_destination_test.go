@@ -3,15 +3,12 @@ package rudderstack
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"regexp"
 	"testing"
 
-	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -299,24 +296,15 @@ func TestStoreDestinationToState_PreservesRedactedSecret(t *testing.T) {
 	assert.Equal(t, "pub", d.Get("config.0.api_key"))
 }
 
-// recordingDestinations stores what Create sends and serves it from Get.
-type recordingDestinations struct {
+// getOnlyDestinations serves one destination from Get; other methods are unused.
+type getOnlyDestinations struct {
 	DestinationsService
-	stored *client.Destination
+	destination *client.Destination
 }
 
-func (r *recordingDestinations) Create(_ context.Context, d *client.Destination) (*client.Destination, error) {
-	created := *d
-	created.ID = "dst-1"
-	r.stored = &created
-	return &created, nil
+func (g getOnlyDestinations) Get(_ context.Context, _ string) (*client.Destination, error) {
+	return g.destination, nil
 }
-
-func (r *recordingDestinations) Get(_ context.Context, _ string) (*client.Destination, error) {
-	return r.stored, nil
-}
-
-func (r *recordingDestinations) Delete(_ context.Context, _ string) error { return nil }
 
 func TestResourceDestinationRead_RejectsOtherDefinitionVersion(t *testing.T) {
 	cm := configs.ConfigMeta{
@@ -338,7 +326,7 @@ func TestResourceDestinationRead_RejectsOtherDefinitionVersion(t *testing.T) {
 		{name: "type and version omitted by the backend", remoteType: "", remoteVersion: 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			m := &Client{Destinations: &recordingDestinations{stored: &client.Destination{
+			m := &Client{Destinations: getOnlyDestinations{destination: &client.Destination{
 				ID: "dst-1", Type: tc.remoteType, Version: tc.remoteVersion, Name: "n", Config: json.RawMessage(`{"apiKey":"k"}`),
 			}}}
 
@@ -365,61 +353,3 @@ func TestResourceDestinationRead_RejectsOtherDefinitionVersion(t *testing.T) {
 	}
 }
 
-// NormalizeConfig sees the raw HCL config, so it can drop attributes the user
-// omitted (d.Get reports them as zero values); the API payload is built from it.
-func TestResourceDestinationNormalizeConfig(t *testing.T) {
-	cm := configs.ConfigMeta{
-		APIType: "TEST",
-		Version: 1,
-		ConfigSchema: map[string]*schema.Schema{
-			"note": {Type: schema.TypeString, Optional: true},
-			"tags": {Type: schema.TypeList, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}},
-		},
-		Properties: []configs.ConfigProperty{configs.Simple("note", "note"), configs.Simple("tags", "tags")},
-		NormalizeConfig: func(config map[string]interface{}, block cty.Value) map[string]interface{} {
-			if block.IsNull() {
-				return config
-			}
-			out := map[string]interface{}{}
-			for key, value := range config {
-				if !block.GetAttr(key).IsNull() {
-					out[key] = value
-				}
-			}
-			return out
-		},
-	}
-
-	destinations := &recordingDestinations{}
-	resource.UnitTest(t, resource.TestCase{
-		ProviderFactories: map[string]func() (*schema.Provider, error){
-			"rudderstack": func() (*schema.Provider, error) {
-				return &schema.Provider{
-					ConfigureContextFunc: func(_ context.Context, _ *schema.ResourceData) (interface{}, diag.Diagnostics) {
-						return &Client{Destinations: destinations}, nil
-					},
-					ResourcesMap: map[string]*schema.Resource{"rudderstack_destination_test": resourceDestination(cm)},
-				}, nil
-			},
-		},
-		Steps: []resource.TestStep{
-			{
-				Config: `
-					resource "rudderstack_destination_test" "example" {
-						name = "test-destination"
-						config {
-							note = "x"
-						}
-					}
-				`,
-				Check: func(_ *terraform.State) error {
-					// Without NormalizeConfig the omitted list would be sent as "tags": [].
-					if got := string(destinations.stored.Config); got != `{"note":"x"}` {
-						return fmt.Errorf("API config = %s, want {\"note\":\"x\"}", got)
-					}
-					return nil
-				},
-			},
-		},
-	})
-}
