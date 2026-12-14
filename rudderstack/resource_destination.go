@@ -152,7 +152,7 @@ func resourceDestinationRead(cm configs.ConfigMeta) schema.ReadContextFunc {
 		// means the backend omitted the field.
 		if (destination.Type != "" && destination.Type != cm.APIType) ||
 			(destination.Version != 0 && destination.Version != int64(cm.Version)) {
-			return diag.Errorf("destination %q is %s version %d, but this resource manages %s version %d: "+
+			return diag.Errorf("destination %q is %q version %d, but this resource manages %q version %d: "+
 				"run `terraform state rm` on this resource to stop managing it here, then import the ID into the "+
 				"resource for that version if the provider has one",
 				id, destination.Type, destination.Version, cm.APIType, cm.Version)
@@ -235,7 +235,10 @@ func populateDestinationFromState(cm configs.ConfigMeta, destination *client.Des
 
 	if c := d.Get("config.0"); c != nil {
 		if config, ok := c.(map[string]interface{}); ok && cm.NormalizeConfig != nil {
-			c = cm.NormalizeConfig(config, rawConfigBlock(d.GetRawConfig()))
+			// A nil result would serialize as an empty config and wipe the remote one.
+			if normalized := cm.NormalizeConfig(config, rawConfigBlock(d.GetRawConfig())); normalized != nil {
+				c = normalized
+			}
 		}
 		state, err := json.Marshal(c)
 		if err != nil {
@@ -252,7 +255,7 @@ func populateDestinationFromState(cm configs.ConfigMeta, destination *client.Des
 }
 
 // rawConfigBlock returns the raw HCL of the resource's config block, or null
-// when it is absent or not yet known.
+// when it is absent. At plan time the block itself may be unknown.
 func rawConfigBlock(raw cty.Value) cty.Value {
 	null := cty.NullVal(cty.DynamicPseudoType)
 	if raw.IsNull() || !raw.IsKnown() || !raw.Type().IsObjectType() || !raw.Type().HasAttribute("config") {

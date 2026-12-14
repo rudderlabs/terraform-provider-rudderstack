@@ -127,7 +127,7 @@ Refinement of the original story. All decisions below were validated against the
 * `common_config_meta.go` **interaction**: the existing consent-management helper returns `([]ConfigProperty, map[string]*schema.Schema})` fragments composed by callers into a `ConfigMeta`. It does not need to know about `Version` — callers set `Version` on the assembled `ConfigMeta`. To be confirmed during implementation that no `common_config_meta` caller breaks.
 * **PR #625 merge target**: confirm it merges into a branch the provider can consume (main or a release branch) before pinning the SHA.
 
-## 13\. Rollout framework — [INT-7840](https://linear.app/rudderstack/issue/INT-7840)
+## 13\. Rollout framework — INT-7840
 
 Decisions made before registering the first `_v2` resource, so every later version follows one pattern.
 

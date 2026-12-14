@@ -333,8 +333,8 @@ func TestResourceDestinationRead_RejectsOtherDefinitionVersion(t *testing.T) {
 		wantErr       string
 	}{
 		{name: "same definition", remoteType: "TEST", remoteVersion: 1},
-		{name: "upgraded to another version", remoteType: "TEST", remoteVersion: 2, wantErr: "is TEST version 2, but this resource manages TEST version 1"},
-		{name: "another type on the same version", remoteType: "OTHER", remoteVersion: 1, wantErr: "is OTHER version 1, but this resource manages TEST version 1"},
+		{name: "upgraded to another version", remoteType: "TEST", remoteVersion: 2, wantErr: `is "TEST" version 2, but this resource manages "TEST" version 1`},
+		{name: "another type on the same version", remoteType: "OTHER", remoteVersion: 1, wantErr: `is "OTHER" version 1, but this resource manages "TEST" version 1`},
 		{name: "type and version omitted by the backend", remoteType: "", remoteVersion: 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
