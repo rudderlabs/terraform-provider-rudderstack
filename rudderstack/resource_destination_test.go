@@ -328,16 +328,18 @@ func TestResourceDestinationRead_RejectsOtherDefinitionVersion(t *testing.T) {
 
 	for _, tc := range []struct {
 		name          string
+		remoteType    string
 		remoteVersion int64
-		wantErr       bool
+		wantErr       string
 	}{
-		{name: "same version", remoteVersion: 1},
-		{name: "upgraded to another version", remoteVersion: 2, wantErr: true},
-		{name: "version omitted by the backend", remoteVersion: 0},
+		{name: "same definition", remoteType: "TEST", remoteVersion: 1},
+		{name: "upgraded to another version", remoteType: "TEST", remoteVersion: 2, wantErr: "is TEST version 2, but this resource manages TEST version 1"},
+		{name: "another type on the same version", remoteType: "OTHER", remoteVersion: 1, wantErr: "is OTHER version 1, but this resource manages TEST version 1"},
+		{name: "type and version omitted by the backend", remoteType: "", remoteVersion: 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := &Client{Destinations: &recordingDestinations{stored: &client.Destination{
-				ID: "dst-1", Type: "TEST", Version: tc.remoteVersion, Name: "n", Config: json.RawMessage(`{"apiKey":"k"}`),
+				ID: "dst-1", Type: tc.remoteType, Version: tc.remoteVersion, Name: "n", Config: json.RawMessage(`{"apiKey":"k"}`),
 			}}}
 
 			d := schema.TestResourceDataRaw(t, resourceDestinationSchema(cm), map[string]interface{}{"name": "n"})
@@ -349,16 +351,16 @@ func TestResourceDestinationRead_RejectsOtherDefinitionVersion(t *testing.T) {
 			imported.SetId("dst-1")
 			_, importErr := resourceDestinationImportState(cm)(context.Background(), imported, m)
 
-			if !tc.wantErr {
+			if tc.wantErr == "" {
 				require.False(t, diags.HasError(), "%v", diags)
 				require.NoError(t, importErr)
 				assert.Equal(t, "k", d.Get("config.0.api_key"))
 				return
 			}
 			require.True(t, diags.HasError())
-			assert.Contains(t, diags[0].Summary, "is on definition version 2, but this resource manages version 1")
+			assert.Contains(t, diags[0].Summary, tc.wantErr)
 			require.Error(t, importErr)
-			assert.Contains(t, importErr.Error(), "definition version 2")
+			assert.Contains(t, importErr.Error(), "could not import destination: "+diags[0].Summary)
 		})
 	}
 }
@@ -375,11 +377,10 @@ func TestResourceDestinationConfigHooks(t *testing.T) {
 			"tags": {Type: schema.TypeList, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}},
 		},
 		Properties: []configs.ConfigProperty{configs.Simple("note", "note"), configs.Simple("tags", "tags")},
-		NormalizeConfig: func(config map[string]interface{}, raw cty.Value) map[string]interface{} {
-			if raw.IsNull() || !raw.IsKnown() {
+		NormalizeConfig: func(config map[string]interface{}, block cty.Value) map[string]interface{} {
+			if block.IsNull() || !block.IsKnown() {
 				return config
 			}
-			block := raw.GetAttr("config").Index(cty.NumberIntVal(0))
 			out := map[string]interface{}{}
 			for key, value := range config {
 				if !block.GetAttr(key).IsNull() {

@@ -1,8 +1,10 @@
 package destinations
 
 import (
+	"errors"
 	"testing"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -33,6 +35,21 @@ func TestComposeConfigMeta_SetsVersionAndAPIType(t *testing.T) {
 	assert.Equal(t, base.APIType, v2.APIType)
 	assert.Equal(t, 2, v2.Version)
 	assert.Equal(t, 1, base.Version, "base.Version must be untouched")
+}
+
+func TestComposeConfigMeta_CarriesConfigHooks(t *testing.T) {
+	base := baseConfigMetaForComposeTest()
+	base.NormalizeConfig = func(config map[string]interface{}, _ cty.Value) map[string]interface{} {
+		return map[string]interface{}{"normalized": true}
+	}
+	base.ValidateConfig = func(map[string]interface{}, func(string) bool) error { return errors.New("validated") }
+
+	v2 := ComposeConfigMeta(base, Delta{}, 2)
+
+	require.NotNil(t, v2.NormalizeConfig)
+	require.NotNil(t, v2.ValidateConfig)
+	assert.Equal(t, map[string]interface{}{"normalized": true}, v2.NormalizeConfig(nil, cty.NilVal))
+	assert.EqualError(t, v2.ValidateConfig(nil, nil), "validated")
 }
 
 func TestComposeConfigMeta_AddsRenamesAndRemovesSchemaFields(t *testing.T) {

@@ -105,6 +105,10 @@ func ComposeConfigMeta(base c.ConfigMeta, delta Delta, version int) c.ConfigMeta
 		Properties:     propsClone,
 		SettingsSchema: base.SettingsSchema,
 		Settings:       base.Settings,
+		// Carried over like the rest; replace them on the result if the delta
+		// renames or removes keys they read.
+		NormalizeConfig: base.NormalizeConfig,
+		ValidateConfig:  base.ValidateConfig,
 	}
 }
 

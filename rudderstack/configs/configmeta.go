@@ -18,16 +18,14 @@ type ConfigMeta struct {
 	SettingsSchema map[string]*schema.Schema
 	Settings       []ConfigProperty
 
-	// NormalizeConfig, when set, rewrites the config block before it is
-	// validated (ValidateConfig) or serialized for the API. rawConfig is the
-	// resource's raw HCL config, which still tells an omitted attribute from
-	// an explicitly empty one — the SDK erases that difference in d.Get.
-	// Destinations only; it must return a new map rather than mutate config.
+	// Destination hooks; see .specs/terraform-provider-destination-version-support.md §13.
+	// NormalizeConfig rewrites config before validation and serialization; rawConfig is
+	// the raw HCL of the config block (null if absent), which keeps omitted vs empty
+	// apart. At plan time nested raw values may be unknown: check IsKnown before
+	// LengthInt/ElementIterator/As*, which panic on unknowns. Return a new map.
 	NormalizeConfig func(config map[string]interface{}, rawConfig cty.Value) map[string]interface{}
-	// ValidateConfig, when set, checks cross-field rules at plan time that
-	// single-field schema validators can't express. known reports whether
-	// config.0.<key> is known at plan time; skip a rule while its inputs are
-	// unknown. Destinations only.
+	// ValidateConfig checks cross-field rules at plan time; known(key) reports whether
+	// config.0.<key> is known yet.
 	ValidateConfig func(config map[string]interface{}, known func(key string) bool) error
 }
 

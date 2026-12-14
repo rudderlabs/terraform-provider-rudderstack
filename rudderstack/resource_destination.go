@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/tidwall/sjson"
@@ -39,7 +40,7 @@ func resourceDestinationCustomizeDiff(cm configs.ConfigMeta) schema.CustomizeDif
 		if cm.ValidateConfig != nil {
 			if config, ok := d.Get("config.0").(map[string]interface{}); ok {
 				if cm.NormalizeConfig != nil {
-					config = cm.NormalizeConfig(config, d.GetRawConfig())
+					config = cm.NormalizeConfig(config, rawConfigBlock(d.GetRawConfig()))
 				}
 				known := func(key string) bool { return d.NewValueKnown("config.0." + key) }
 				if err := cm.ValidateConfig(config, known); err != nil {
@@ -146,15 +147,15 @@ func resourceDestinationRead(cm configs.ConfigMeta) schema.ReadContextFunc {
 			return diag.FromErr(err)
 		}
 
-		// A destination upgraded to another definition version (e.g. in the UI)
-		// can't be managed by this resource: reading it would drop fields its
-		// schema doesn't know, and an update would send this version back. Fail
-		// instead of clearing the ID, which would plan a duplicate create. 0 means
-		// the backend omitted the version; nothing to compare.
-		if destination.Version != 0 && destination.Version != int64(cm.Version) {
-			return diag.Errorf("destination %q is on definition version %d, but this resource manages version %d: "+
-				"run `terraform state rm` on this resource, then import the destination ID into the resource for version %d",
-				id, destination.Version, cm.Version, destination.Version)
+		// Another definition (e.g. upgraded in the UI) would be read through the wrong
+		// schema. Error, never clear the ID: that plans a duplicate create. Empty or 0
+		// means the backend omitted the field.
+		if (destination.Type != "" && destination.Type != cm.APIType) ||
+			(destination.Version != 0 && destination.Version != int64(cm.Version)) {
+			return diag.Errorf("destination %q is %s version %d, but this resource manages %s version %d: "+
+				"run `terraform state rm` on this resource to stop managing it here, then import the ID into the "+
+				"resource for that version if the provider has one",
+				id, destination.Type, destination.Version, cm.APIType, cm.Version)
 		}
 
 		if err := storeDestinationToState(cm, destination, d); err != nil {
@@ -216,7 +217,7 @@ func resourceDestinationImportState(cm configs.ConfigMeta) schema.StateContextFu
 		if diagnostics.HasError() {
 			for _, diagnostic := range diagnostics {
 				if diagnostic.Severity == diag.Error {
-					return nil, fmt.Errorf("could not import connection: %s", diagnostic.Summary)
+					return nil, fmt.Errorf("could not import destination: %s", diagnostic.Summary)
 				}
 			}
 		}
@@ -234,7 +235,7 @@ func populateDestinationFromState(cm configs.ConfigMeta, destination *client.Des
 
 	if c := d.Get("config.0"); c != nil {
 		if config, ok := c.(map[string]interface{}); ok && cm.NormalizeConfig != nil {
-			c = cm.NormalizeConfig(config, d.GetRawConfig())
+			c = cm.NormalizeConfig(config, rawConfigBlock(d.GetRawConfig()))
 		}
 		state, err := json.Marshal(c)
 		if err != nil {
@@ -248,6 +249,20 @@ func populateDestinationFromState(cm configs.ConfigMeta, destination *client.Des
 	}
 
 	return nil
+}
+
+// rawConfigBlock returns the raw HCL of the resource's config block, or null
+// when it is absent or not yet known.
+func rawConfigBlock(raw cty.Value) cty.Value {
+	null := cty.NullVal(cty.DynamicPseudoType)
+	if raw.IsNull() || !raw.IsKnown() || !raw.Type().IsObjectType() || !raw.Type().HasAttribute("config") {
+		return null
+	}
+	blocks := raw.GetAttr("config")
+	if blocks.IsNull() || !blocks.IsKnown() || !blocks.CanIterateElements() || blocks.LengthInt() == 0 {
+		return null
+	}
+	return blocks.Index(cty.NumberIntVal(0))
 }
 
 func storeDestinationToState(cm configs.ConfigMeta, destination *client.Destination, d *schema.ResourceData) error {
