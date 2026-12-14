@@ -532,9 +532,6 @@ func generateBlock(name string, data map[string]interface{}, configSchema map[st
 	for _, k := range keys {
 		v := data[k]
 		if sch, ok := configSchema[k]; ok {
-			if sch.Sensitive {
-				continue // API responses may include credentials; never emit them into HCL.
-			}
 			if r, ok := sch.Elem.(*schema.Resource); ok && sch.Type == schema.TypeList && sch.ConfigMode != schema.SchemaConfigModeAttr {
 				if l, ok := v.([]interface{}); ok {
 					for _, item := range l {

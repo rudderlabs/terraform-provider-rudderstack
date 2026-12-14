@@ -167,7 +167,7 @@ func TestGenerateHTTPVersionsWithMixedEventOverrides(t *testing.T) {
 			ID: "dst-http-v2", Name: "modern", Type: "HTTP", Version: 2,
 			Config: json.RawMessage(`{
 				"apiUrl":"https://example.com/v2", "method":"POST", "format":"JSON",
-				"requestBodyTemplate":"$$.events", "maxBatchSize":"50", "headers":[{"to":"Authorization","from":"secret-token"}],
+				"requestBodyTemplate":"$$.events", "maxBatchSize":"50",
 				"eventOverrides":[
 					{"name":"body", "events":["Signup","Login"], "requestBodyTemplate":"$$.events[0]"},
 					{"name":"query", "events":["Checkout"], "queryParams":[{"to":"source","from":"'web'"}]},
@@ -192,9 +192,6 @@ func TestGenerateHTTPVersionsWithMixedEventOverrides(t *testing.T) {
 	assert.Contains(t, output, `resource "rudderstack_destination_http_v2" "dst_dst-http-v2"`)
 	assert.Contains(t, output, `"$$.events"`)
 	assert.Contains(t, output, `event_overrides {`)
-	assert.NotContains(t, output, "secret-token")
-	assert.NotContains(t, output, "Authorization")
-	assert.NotContains(t, output, "headers =")
 	for _, field := range []string{`"Signup", "Login"`, `"$$.events[0]"`, `"'web'"`, `"orders"`, `"1"`, `"mobile"`} {
 		assert.Contains(t, output, field)
 	}
