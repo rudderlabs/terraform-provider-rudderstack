@@ -39,9 +39,7 @@ func resourceDestinationCustomizeDiff(cm configs.ConfigMeta) schema.CustomizeDif
 
 		if cm.ValidateConfig != nil {
 			if config, ok := d.Get("config.0").(map[string]interface{}); ok {
-				if cm.NormalizeConfig != nil {
-					config = cm.NormalizeConfig(config, rawConfigBlock(d.GetRawConfig()))
-				}
+				config = normalizeConfig(cm, config, d.GetRawConfig())
 				known := func(key string) bool { return d.NewValueKnown("config.0." + key) }
 				if err := cm.ValidateConfig(config, known); err != nil {
 					return err
@@ -234,11 +232,8 @@ func populateDestinationFromState(cm configs.ConfigMeta, destination *client.Des
 	destination.IsEnabled = d.Get("enabled").(bool)
 
 	if c := d.Get("config.0"); c != nil {
-		if config, ok := c.(map[string]interface{}); ok && cm.NormalizeConfig != nil {
-			// A nil result would serialize as an empty config and wipe the remote one.
-			if normalized := cm.NormalizeConfig(config, rawConfigBlock(d.GetRawConfig())); normalized != nil {
-				c = normalized
-			}
+		if config, ok := c.(map[string]interface{}); ok {
+			c = normalizeConfig(cm, config, d.GetRawConfig())
 		}
 		state, err := json.Marshal(c)
 		if err != nil {
@@ -252,6 +247,18 @@ func populateDestinationFromState(cm configs.ConfigMeta, destination *client.Des
 	}
 
 	return nil
+}
+
+// normalizeConfig applies cm.NormalizeConfig, keeping config when the hook is
+// unset or returns nil: nil would serialize as {} and wipe the remote config.
+func normalizeConfig(cm configs.ConfigMeta, config map[string]interface{}, raw cty.Value) map[string]interface{} {
+	if cm.NormalizeConfig == nil {
+		return config
+	}
+	if normalized := cm.NormalizeConfig(config, rawConfigBlock(raw)); normalized != nil {
+		return normalized
+	}
+	return config
 }
 
 // rawConfigBlock returns the raw HCL of the resource's config block, or null
