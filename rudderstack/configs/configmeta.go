@@ -18,15 +18,11 @@ type ConfigMeta struct {
 	SettingsSchema map[string]*schema.Schema
 	Settings       []ConfigProperty
 
-	// Destination hooks; see .specs/terraform-provider-destination-version-support.md §13.
-	// NormalizeConfig rewrites config before validation and serialization; rawConfig is
-	// the raw HCL of the config block (null if absent), which keeps omitted vs empty
-	// apart. At plan time nested raw values may be unknown: check IsKnown before
-	// LengthInt/ElementIterator/As*, which panic on unknowns. Return a new map.
+	// NormalizeConfig (destinations only) rewrites config before it is serialized for
+	// the API; see .specs/terraform-provider-destination-version-support.md §13.
+	// rawConfig is the raw HCL of the config block (null if absent), which keeps
+	// omitted vs explicitly empty apart. Return a new map; don't mutate config.
 	NormalizeConfig func(config map[string]interface{}, rawConfig cty.Value) map[string]interface{}
-	// ValidateConfig checks cross-field rules at plan time; known(key) reports whether
-	// config.0.<key> is known yet.
-	ValidateConfig func(config map[string]interface{}, known func(key string) bool) error
 }
 
 // SensitiveConfigPaths returns the terraform state paths of every Sensitive

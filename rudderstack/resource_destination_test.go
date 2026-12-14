@@ -366,9 +366,8 @@ func TestResourceDestinationRead_RejectsOtherDefinitionVersion(t *testing.T) {
 }
 
 // NormalizeConfig sees the raw HCL config, so it can drop attributes the user
-// omitted (d.Get reports them as zero values). ValidateConfig must run on the
-// normalized config at plan time, and the API payload must be built from it.
-func TestResourceDestinationConfigHooks(t *testing.T) {
+// omitted (d.Get reports them as zero values); the API payload is built from it.
+func TestResourceDestinationNormalizeConfig(t *testing.T) {
 	cm := configs.ConfigMeta{
 		APIType: "TEST",
 		Version: 1,
@@ -389,12 +388,6 @@ func TestResourceDestinationConfigHooks(t *testing.T) {
 			}
 			return out
 		},
-		ValidateConfig: func(config map[string]interface{}, known func(string) bool) error {
-			if _, ok := config["note"]; !ok && known("note") {
-				return fmt.Errorf("note must be set")
-			}
-			return nil
-		},
 	}
 
 	destinations := &recordingDestinations{}
@@ -410,19 +403,6 @@ func TestResourceDestinationConfigHooks(t *testing.T) {
 			},
 		},
 		Steps: []resource.TestStep{
-			{
-				// d.Get reports note = "", which only the raw config shows as omitted.
-				Config: `
-					resource "rudderstack_destination_test" "example" {
-						name = "test-destination"
-						config {
-							tags = ["a"]
-						}
-					}
-				`,
-				PlanOnly:    true,
-				ExpectError: regexp.MustCompile("note must be set"),
-			},
 			{
 				Config: `
 					resource "rudderstack_destination_test" "example" {

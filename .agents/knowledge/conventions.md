@@ -89,5 +89,5 @@
 
 ## INT-7840 — Destination definition versions
 
-- Keep `rudderstack/resource_destination.go` free of `cm.APIType` or `cm.Version` branches. Behaviour specific to one destination goes in its `ConfigMeta` through `NormalizeConfig` (raw-config-aware rewrite before validation and serialization) or `ValidateConfig` (plan-time cross-field rules). See `.specs/terraform-provider-destination-version-support.md` §13.
+- Keep `rudderstack/resource_destination.go` free of `cm.APIType` or `cm.Version` branches. A payload rewrite specific to one destination goes in its `ConfigMeta.NormalizeConfig`, a raw-config-aware rewrite before serialization. Cross-field rules use schema `ConflictsWith`/`RequiredWith`/`ExactlyOneOf`/`AtLeastOneOf`, or are left to backend validation; there is no plan-time validation hook. See `.specs/terraform-provider-destination-version-support.md` §13.
 - `resourceDestinationRead` rejects a remote `type`/`version` that differs from `ConfigMeta.APIType`/`Version` (empty/0 are skipped). The shared mock in `internal/testutil/cm/destinations.go` echoes `cm.Version` so every destination unit test exercises the guard with a real version; hand-written fakes must return the matching values or leave them empty.

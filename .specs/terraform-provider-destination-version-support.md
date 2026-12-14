@@ -135,10 +135,10 @@ Decisions made before registering the first `_v2` resource, so every later versi
   * It returns an error and never clears the ID: clearing it would plan a create, i.e. a duplicate destination.
   * A response with no `type` (empty) or no `version` (0) is not compared, per §6.
   * If no resource exists yet for the remote version, `terraform state rm` is the way out; the error message says so.
-* **Per-destination hooks; shared code stays destination-agnostic.** `resource_destination.go` must not branch on `APIType` or `Version`. A destination that needs more than the declarative `Properties` sets optional `ConfigMeta` hooks:
-  * `NormalizeConfig(config, rawConfig)` rewrites the config block before validation and before serialization. `rawConfig` is the raw HCL of the `config` block (null when absent), which still distinguishes an omitted attribute from an explicitly empty one. At plan time nested values in it may be unknown.
-  * `ComposeConfigMeta` carries both hooks over to the new version; replace them on the result if the delta renames or removes keys they read.
-  * `ValidateConfig(config, known)` runs at plan time on the normalized config, for cross-field rules that single-field validators can't express.
+* **Per-destination hook; shared code stays destination-agnostic.** `resource_destination.go` must not branch on `APIType` or `Version`.
+  * A destination whose API payload depends on more than the declarative `Properties` can see sets `ConfigMeta.NormalizeConfig(config, rawConfig)`. It rewrites the config block before serialization. `rawConfig` is the raw HCL of the `config` block (null when absent), which still distinguishes an omitted attribute from an explicitly empty one.
+  * `ComposeConfigMeta` carries the hook over to the new version. Replace it on the result if the delta renames or removes keys it reads.
+  * Cross-field rules use the existing mechanisms, not a hook. Use the schema's `ConflictsWith`, `RequiredWith`, `ExactlyOneOf` and `AtLeastOneOf`. Leave value-dependent rules, such as "required when format is JSON", to the backend's API validation.
 * **Standalone `ConfigMeta` vs `ComposeConfigMeta`.** Use `ComposeConfigMeta` only when the new version really is a delta of the old one. `Delta.RemovedProperties` matches on `ConfigProperty.Name`, which no v1 property sets yet, so dropping a v1 mapping requires naming it first. A redesigned definition (for example, HTTP v2 with account-based auth and event overrides) registers a standalone `ConfigMeta` with `Version: 2`.
 * **Upgrade documentation.** No automatic v1→v2 state move exists: Terraform Plugin SDK v2 can't move state across resource types. Each `_vN` resource's docs carry an "Upgrading from `rudderstack_destination_<name>`" section with these steps:
   1. Upgrade the destination to the new version in the RudderStack UI. From this point the v1 resource fails to refresh with the guard error above.
