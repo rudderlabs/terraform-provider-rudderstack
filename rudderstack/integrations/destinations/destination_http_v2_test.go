@@ -160,7 +160,6 @@ func TestHTTPV2OverridePresenceAndClearing(t *testing.T) {
 	assert.Contains(t, group, "path_params")
 	assert.NotContains(t, group, "query_params")
 	assert.NotContains(t, group, "request_body_template")
-	assert.NoError(t, destinations.ValidateHTTPV2Config(clean, func(string) bool { return true }))
 }
 
 func TestHTTPV2OptionalFieldsAndConsent(t *testing.T) {

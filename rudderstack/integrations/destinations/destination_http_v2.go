@@ -1,9 +1,6 @@
 package destinations
 
 import (
-	"fmt"
-	"strings"
-
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
@@ -237,65 +234,4 @@ func HTTPV2OverrideConfig(config map[string]interface{}, raw cty.Value) map[stri
 	}
 	result["event_overrides"] = clean
 	return result
-}
-
-// ValidateHTTPV2Config checks cross-field requirements that JSON Schema expresses
-// with if/then/anyOf and which cannot be represented by single-field validators.
-func ValidateHTTPV2Config(config map[string]interface{}, known func(string) bool) error {
-	accountID, _ := config["rudder_account_id"].(string)
-	if config["authentication_enabled"] == true && known("rudder_account_id") && strings.TrimSpace(accountID) == "" {
-		return fmt.Errorf("rudder_account_id is required when authentication_enabled is true")
-	}
-	format, _ := config["format"].(string)
-	if (format == "JSON" || format == "XML") && known("max_batch_size") && config["max_batch_size"] == "" {
-		return fmt.Errorf("max_batch_size is required for JSON and XML")
-	}
-	if err := httpV2Unique(config["supported_message_types"], "supported_message_types"); err != nil {
-		return err
-	}
-	if groups, ok := config["event_overrides"].([]interface{}); ok {
-		for i, raw := range groups {
-			group := raw.(map[string]interface{})
-			hasOverride := false
-			for _, field := range []string{"path_params", "query_params"} {
-				if _, ok := group[field]; ok {
-					hasOverride = true
-				}
-			}
-			for _, field := range []string{"request_body_template", "max_batch_size"} {
-				if value, ok := group[field]; ok && !c.SkipZeroValue(value) {
-					hasOverride = true
-				}
-			}
-			if !hasOverride {
-				return fmt.Errorf("event_overrides[%d] must override at least one request setting", i)
-			}
-			if value, ok := group["max_batch_size"].(string); format == "FORM" && ok && value != "" {
-				return fmt.Errorf("event_overrides[%d].max_batch_size is not supported for FORM", i)
-			}
-			if err := httpV2Unique(group["events"], fmt.Sprintf("event_overrides[%d].events", i)); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-func httpV2Unique(value interface{}, field string) error {
-	items, ok := value.([]interface{})
-	if !ok {
-		return nil
-	}
-	seen := make(map[string]bool, len(items))
-	for _, item := range items {
-		name, ok := item.(string)
-		if !ok {
-			continue
-		}
-		if seen[name] {
-			return fmt.Errorf("%s contains duplicate value %q", field, name)
-		}
-		seen[name] = true
-	}
-	return nil
 }

@@ -11,7 +11,7 @@ This resource manages an HTTP destination on definition version 2. It uses JSONa
 
 ## Upgrading from `rudderstack_destination_http`
 
-The v1 resource is not upgraded automatically. First upgrade the existing destination to version 2 in the RudderStack UI and configure its v2 fields there. Then remove only the old Terraform state entry (this does **not** delete the remote destination):
+The v1 resource is not upgraded automatically. First upgrade the existing destination to version 2 in the RudderStack UI and configure its v2 fields there. From then on, plans using the v1 resource fail with a definition-version error until it is removed from state. Then remove only the old Terraform state entry (this does **not** delete the remote destination):
 
 ```sh
 terraform state rm 'rudderstack_destination_http.example'

@@ -36,15 +36,6 @@ func resourceDestinationCustomizeDiff(cm configs.ConfigMeta) schema.CustomizeDif
 			return nil
 		}
 
-		if cm.APIType == "HTTP" && cm.Version == 2 {
-			if config, ok := d.Get("config.0").(map[string]interface{}); ok {
-				config = destinations.HTTPV2OverrideConfig(config, d.GetRawConfig())
-				if err := destinations.ValidateHTTPV2Config(config, func(key string) bool { return d.NewValueKnown("config.0." + key) }); err != nil {
-					return err
-				}
-			}
-		}
-
 		consentManagement := d.Get("config.0.consent_management.0")
 		if consentManagement == nil {
 			return nil
@@ -143,6 +134,17 @@ func resourceDestinationRead(cm configs.ConfigMeta) schema.ReadContextFunc {
 			return diag.FromErr(err)
 		}
 
+		// Another definition (e.g. upgraded in the UI) would be read through the wrong
+		// schema. Error, never clear the ID: that plans a duplicate create. Empty or 0
+		// means the backend omitted the field.
+		if (destination.Type != "" && destination.Type != cm.APIType) ||
+			(destination.Version != 0 && destination.Version != int64(cm.Version)) {
+			return diag.Errorf("destination %q is %q version %d, but this resource manages %q version %d: "+
+				"run `terraform state rm` on this resource to stop managing it here, then import the ID into the "+
+				"resource for that version if the provider has one",
+				id, destination.Type, destination.Version, cm.APIType, cm.Version)
+		}
+
 		if err := storeDestinationToState(cm, destination, d); err != nil {
 			return diag.FromErr(err)
 		}
@@ -198,26 +200,11 @@ func resourceDestinationDelete(cm configs.ConfigMeta) schema.DeleteContextFunc {
 
 func resourceDestinationImportState(cm configs.ConfigMeta) schema.StateContextFunc {
 	return func(ctx context.Context, d *schema.ResourceData, m interface{}) ([]*schema.ResourceData, error) {
-		if cm.APIType == "HTTP" && cm.Version == 2 {
-			c, ok := m.(*Client)
-			if !ok {
-				return nil, fmt.Errorf("API client is not configured")
-			}
-
-			destination, err := c.Destinations.Get(ctx, d.Id())
-			if err != nil {
-				return nil, fmt.Errorf("could not import destination: %w", err)
-			}
-			if destination.Type != "HTTP" || destination.Version != 2 {
-				return nil, fmt.Errorf("cannot import destination %q as HTTP v2: got type %q, version %d", d.Id(), destination.Type, destination.Version)
-			}
-		}
-
 		diagnostics := resourceDestinationRead(cm)(ctx, d, m)
 		if diagnostics.HasError() {
 			for _, diagnostic := range diagnostics {
 				if diagnostic.Severity == diag.Error {
-					return nil, fmt.Errorf("could not import connection: %s", diagnostic.Summary)
+					return nil, fmt.Errorf("could not import destination: %s", diagnostic.Summary)
 				}
 			}
 		}
@@ -234,6 +221,9 @@ func populateDestinationFromState(cm configs.ConfigMeta, destination *client.Des
 	destination.IsEnabled = d.Get("enabled").(bool)
 
 	if c := d.Get("config.0"); c != nil {
+		// The one documented destination exception (spec §13): HTTP v2 override lists
+		// mean "clear inherited" when explicitly empty and "inherit" when omitted, which
+		// only the raw config can tell apart.
 		if cm.APIType == "HTTP" && cm.Version == 2 {
 			c = destinations.HTTPV2OverrideConfig(c.(map[string]interface{}), d.GetRawConfig())
 		}
