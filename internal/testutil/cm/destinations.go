@@ -24,7 +24,7 @@ func AssertDestination(t *testing.T, destination string, testConfigs []configs.T
 	destinations := &mockDestinationsService{}
 
 	destinations.On("Create", mock.Anything, mock.MatchedBy(func(d *client.Destination) bool {
-		return d.Type == cm.APIType &&
+		return d.Type == cm.APIType && d.Version == int64(cm.Version) &&
 			d.ID == "" &&
 			d.Name == "example" &&
 			d.IsEnabled &&
@@ -32,6 +32,7 @@ func AssertDestination(t *testing.T, destination string, testConfigs []configs.T
 	})).Return(&client.Destination{
 		ID:        "some-id",
 		Type:      cm.APIType,
+		Version:   int64(cm.Version),
 		Name:      "example",
 		IsEnabled: true,
 		Config:    json.RawMessage(testConfigs[0].APICreate),
@@ -40,7 +41,7 @@ func AssertDestination(t *testing.T, destination string, testConfigs []configs.T
 	}, nil)
 
 	destinations.On("Update", mock.Anything, mock.MatchedBy(func(d *client.Destination) bool {
-		return d.Type == cm.APIType &&
+		return d.Type == cm.APIType && d.Version == int64(cm.Version) &&
 			d.ID == "some-id" &&
 			d.Name == "example-updated" &&
 			d.IsEnabled &&
@@ -48,6 +49,7 @@ func AssertDestination(t *testing.T, destination string, testConfigs []configs.T
 	})).Return(&client.Destination{
 		ID:        "some-id",
 		Type:      cm.APIType,
+		Version:   int64(cm.Version),
 		Name:      "example-updated",
 		IsEnabled: true,
 		Config:    json.RawMessage(testConfigs[0].APIUpdate),
@@ -58,6 +60,7 @@ func AssertDestination(t *testing.T, destination string, testConfigs []configs.T
 	destinations.On("Get", mock.Anything, "some-id").Return(&client.Destination{
 		ID:        "some-id",
 		Type:      cm.APIType,
+		Version:   int64(cm.Version),
 		Name:      "example",
 		IsEnabled: true,
 		Config:    json.RawMessage(testConfigs[0].APICreate),
@@ -68,6 +71,7 @@ func AssertDestination(t *testing.T, destination string, testConfigs []configs.T
 	destinations.On("Get", mock.Anything, "some-id").Return(&client.Destination{
 		ID:        "some-id",
 		Type:      cm.APIType,
+		Version:   int64(cm.Version),
 		Name:      "example-updated",
 		IsEnabled: true,
 		Config:    json.RawMessage(testConfigs[0].APIUpdate),

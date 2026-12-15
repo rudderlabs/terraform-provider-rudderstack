@@ -86,3 +86,7 @@
 
 - Google Ads keeps `use_native_sdk` unchanged and adds `connection_mode.web` as an independent Optional field constrained to `device`; map it with `c.Simple("connectionMode.web", "connection_mode.0.web", c.SkipZeroValue)`.
 - Do not infer the upstream UI's device-mode default in Terraform with `Default`, `Computed`, or `SimpleWithDefault`. Omitting `connection_mode` must leave `connectionMode` absent from the API payload, matching Spotify Pixel and the provider-wide connection-mode convention.
+
+## INT-7758 — Zendesk version-aware refresh and import
+
+- In `rudderstack/resource_destination.go`, require an exact remote `(ZENDESK, 2)` match when reading or importing `rudderstack_destination_zendesk_v2`; never infer version 2 from an absent wire value. For v1 Zendesk refresh, reject a known type/version mismatch but tolerate an omitted remote version for legacy backends. Leave other destination read behavior unchanged, and report import 404 as an error rather than accepting an empty ID.

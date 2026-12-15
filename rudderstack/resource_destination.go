@@ -116,6 +116,12 @@ func resourceDestinationCreate(cm configs.ConfigMeta) schema.CreateContextFunc {
 }
 
 func resourceDestinationRead(cm configs.ConfigMeta) schema.ReadContextFunc {
+	return readDestination(cm, false)
+}
+
+// Imports must identify the exact definition; normal reads tolerate the
+// unversioned legacy Zendesk v1 response without silently accepting a v2 one.
+func readDestination(cm configs.ConfigMeta, importing bool) schema.ReadContextFunc {
 	return func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 		c, ok := m.(*Client)
 		if !ok {
@@ -134,12 +140,35 @@ func resourceDestinationRead(cm configs.ConfigMeta) schema.ReadContextFunc {
 			return diag.FromErr(err)
 		}
 
+		// Check before decoding a different definition's config or clearing state.
+		if err := validateDestinationDefinition(cm, destination, id, importing); err != nil {
+			return diag.FromErr(err)
+		}
+
 		if err := storeDestinationToState(cm, destination, d); err != nil {
 			return diag.FromErr(err)
 		}
 
 		return diag.Diagnostics{}
 	}
+}
+
+func validateDestinationDefinition(cm configs.ConfigMeta, destination *client.Destination, id string, importing bool) error {
+	if destination != nil && destination.Type == cm.APIType && destination.Version == int64(cm.Version) {
+		return nil
+	}
+	// Some older Zendesk v1 records have no version. Allow refresh for existing
+	// v1 state, but never infer a version when importing or reading v2.
+	if !importing && cm.APIType == "ZENDESK" && cm.Version == 1 &&
+		destination != nil && destination.Type == cm.APIType && destination.Version == 0 {
+		return nil
+	}
+
+	actualType, actualVersion := "", int64(0)
+	if destination != nil {
+		actualType, actualVersion = destination.Type, destination.Version
+	}
+	return fmt.Errorf("destination %q has definition (%q, %d), expected (%q, %d); use the matching destination resource and migrate state with terraform state rm and terraform import", id, actualType, actualVersion, cm.APIType, cm.Version)
 }
 
 func resourceDestinationUpdate(cm configs.ConfigMeta) schema.UpdateContextFunc {
@@ -189,13 +218,16 @@ func resourceDestinationDelete(cm configs.ConfigMeta) schema.DeleteContextFunc {
 
 func resourceDestinationImportState(cm configs.ConfigMeta) schema.StateContextFunc {
 	return func(ctx context.Context, d *schema.ResourceData, m interface{}) ([]*schema.ResourceData, error) {
-		diagnostics := resourceDestinationRead(cm)(ctx, d, m)
+		diagnostics := readDestination(cm, true)(ctx, d, m)
 		if diagnostics.HasError() {
 			for _, diagnostic := range diagnostics {
 				if diagnostic.Severity == diag.Error {
-					return nil, fmt.Errorf("could not import connection: %s", diagnostic.Summary)
+					return nil, fmt.Errorf("could not import destination: %s", diagnostic.Summary)
 				}
 			}
+		}
+		if d.Id() == "" {
+			return nil, fmt.Errorf("could not import destination: destination not found")
 		}
 		return []*schema.ResourceData{d}, nil
 	}
