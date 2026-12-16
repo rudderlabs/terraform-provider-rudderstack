@@ -142,9 +142,9 @@ func httpV2PathParamsList() *schema.Schema {
 // groups that the raw config lacks; those pass through as planned.
 func HTTPV2OverrideConfig(config map[string]interface{}, raw cty.Value) map[string]interface{} {
 	overrides := raw.GetAttr("config").Index(cty.NumberIntVal(0)).GetAttr("event_overrides")
-	rawCount := 0
+	var rawGroups []cty.Value
 	if overrides.IsKnown() && !overrides.IsNull() {
-		rawCount = overrides.LengthInt()
+		rawGroups = overrides.AsValueSlice()
 	}
 	groups := config["event_overrides"].([]interface{})
 	result := make(map[string]interface{}, len(config))
@@ -153,12 +153,12 @@ func HTTPV2OverrideConfig(config map[string]interface{}, raw cty.Value) map[stri
 	}
 	clean := make([]interface{}, len(groups))
 	for i, group := range groups {
-		if i >= rawCount {
+		if i >= len(rawGroups) {
 			clean[i] = group
 			continue
 		}
 		fields := make(map[string]interface{}, len(group.(map[string]interface{})))
-		rawGroup := overrides.Index(cty.NumberIntVal(int64(i)))
+		rawGroup := rawGroups[i]
 		for key, value := range group.(map[string]interface{}) {
 			if !rawGroup.GetAttr(key).IsNull() {
 				fields[key] = value
