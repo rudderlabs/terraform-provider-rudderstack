@@ -30,3 +30,7 @@
 
 - `client.Account.Definition.Type` uses the lowercase Terraform destination key, such as `linkedin_ads`, `bingads_offline_conversions`, or `google_adwords_offline_conversions`. Earlier `no OAuth account found` failures from `internal/testutil/acc/oauth_destinations.go::resolveOAuthAccountID` occurred because those accounts were not yet connected in the dev workspace, not because the lookup used the wrong namespace.
 - The live API config comparison is subset-based, but it does not suppress the Terraform SDK's automatic post-apply empty-plan check. Live acceptance fixtures must round-trip through API reads: omit unsupported explicit options, keep immutable update values unchanged, and configure backend-omitted boolean defaults to the read-back zero value when outbound serialization still needs coverage.
+
+## SDK-7364 — Gosec false positive in integrity tests
+
+- In `rudderstack/integrations/destinations/script_integrity_test.go`, naming a variable `apiKey` for the `serverUrlIntegrity` config property triggered golangci-lint gosec G101 (potential hardcoded credentials), although the property is not a secret. Use `configField` or a similarly neutral variable name while preserving the exact config key in mapping assertions.

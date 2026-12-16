@@ -76,3 +76,7 @@
 
 - Singular `src/configurations/destinations/singular/db-config.json` currently omits `connectionMode` from `destConfig.web`, even though `supportedConnectionModes.web = ["cloud"]` and `schema.json` allows `connectionMode.web`; the Terraform provider includes `connection_mode.web` and this runtime no-op gap is tracked separately in `rudder-integrations-config`.
 - Singular `match_id.unity` is deliberately sent in the nested API-validated shape (`match_id: { unity: ... }`); backend `getDestinationConfigForSource` later flattens `match_id[sourceType]` to the transformer's flat `Config.match_id` runtime value.
+
+## SDK-7364 — Unrelated Google Sheets docs formatting
+
+- `make docs` can reformat the embedded example in `docs/resources/destination_google_sheets.md` even when its schema and example have not changed; for focused destination updates, discard this whitespace-only diff and retain only in-scope resource docs.
