@@ -532,15 +532,16 @@ func generateBlock(name string, data map[string]interface{}, configSchema map[st
 	for _, k := range keys {
 		v := data[k]
 		if sch, ok := configSchema[k]; ok {
-			// state objects are actually lists with a single object item
 			if r, ok := sch.Elem.(*schema.Resource); ok && sch.Type == schema.TypeList && sch.ConfigMode != schema.SchemaConfigModeAttr {
-				if l, ok := v.([]interface{}); ok && len(l) > 0 {
-					if value, ok := l[0].(map[string]interface{}); ok {
-						kBlock, err := generateBlock(k, value, r.Schema)
-						if err != nil {
-							return nil, err
+				if l, ok := v.([]interface{}); ok {
+					for _, item := range l {
+						if value, ok := item.(map[string]interface{}); ok {
+							kBlock, err := generateBlock(k, value, r.Schema)
+							if err != nil {
+								return nil, err
+							}
+							body.AppendBlock(kBlock)
 						}
-						body.AppendBlock(kBlock)
 					}
 				}
 			} else {

@@ -134,6 +134,17 @@ func resourceDestinationRead(cm configs.ConfigMeta) schema.ReadContextFunc {
 			return diag.FromErr(err)
 		}
 
+		// Another definition (e.g. upgraded in the UI) would be read through the wrong
+		// schema. Error, never clear the ID: that plans a duplicate create. Empty or 0
+		// means the backend omitted the field.
+		if (destination.Type != "" && destination.Type != cm.APIType) ||
+			(destination.Version != 0 && destination.Version != int64(cm.Version)) {
+			return diag.Errorf("destination %q is %q version %d, but this resource manages %q version %d: "+
+				"run `terraform state rm` on this resource to stop managing it here, then import the ID into the "+
+				"resource for that version if the provider has one",
+				id, destination.Type, destination.Version, cm.APIType, cm.Version)
+		}
+
 		if err := storeDestinationToState(cm, destination, d); err != nil {
 			return diag.FromErr(err)
 		}
@@ -193,7 +204,7 @@ func resourceDestinationImportState(cm configs.ConfigMeta) schema.StateContextFu
 		if diagnostics.HasError() {
 			for _, diagnostic := range diagnostics {
 				if diagnostic.Severity == diag.Error {
-					return nil, fmt.Errorf("could not import connection: %s", diagnostic.Summary)
+					return nil, fmt.Errorf("could not import destination: %s", diagnostic.Summary)
 				}
 			}
 		}
@@ -210,6 +221,12 @@ func populateDestinationFromState(cm configs.ConfigMeta, destination *client.Des
 	destination.IsEnabled = d.Get("enabled").(bool)
 
 	if c := d.Get("config.0"); c != nil {
+		// The one documented destination exception (spec §13): HTTP v2 override lists
+		// mean "clear inherited" when explicitly empty and "inherit" when omitted, which
+		// only the raw config can tell apart.
+		if cm.APIType == "HTTP" && cm.Version == 2 {
+			c = destinations.HTTPV2OverrideConfig(c.(map[string]interface{}), d.GetRawConfig())
+		}
 		state, err := json.Marshal(c)
 		if err != nil {
 			return err

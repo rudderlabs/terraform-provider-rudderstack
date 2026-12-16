@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
@@ -68,7 +69,7 @@ func AccAssertDestination(t *testing.T, destination string, testConfigs []config
 					resource.TestCheckResourceAttrSet(resourceName, "updated_at"),
 					testAccCheckDestinationAPIConfig(resourceName, "create", cfg.APICreate, redactedFields),
 					// Exact wire version must match the destination's registered
-					// ConfigMeta.Version (v1 today; future _v2 resources expect 2).
+					// ConfigMeta.Version (v1 resources expect 1; _v2 resources expect 2).
 					// The automatic post-apply plan check also asserts no plan
 					// diff. Requires the backend to echo version on read
 					// (Blocker B) — until then this fails loudly rather than
@@ -82,6 +83,7 @@ func AccAssertDestination(t *testing.T, destination string, testConfigs []config
 					testAccCheckDestinationExists(resourceName),
 					resource.TestCheckResourceAttr(resourceName, "name", name+"-updated"),
 					testAccCheckDestinationAPIConfig(resourceName, "update", cfg.APIUpdate, redactedFields),
+					testAccCheckDestinationVersion(resourceName, wantVersion),
 				),
 			},
 			{
@@ -227,7 +229,12 @@ func redactedAPIConfigKeys(t *testing.T, cm configs.ConfigMeta) map[string]bool 
 	stateJSON := "{}"
 	for _, p := range paths {
 		var err error
-		if stateJSON, err = sjson.Set(stateJSON, p, sentinel); err != nil {
+		value := interface{}(sentinel)
+		if field := cm.ConfigSchema[p]; field != nil && field.Type == schema.TypeList {
+			// A sensitive list needs an array of objects for ArrayWithObjects.
+			value = []interface{}{map[string]interface{}{"to": sentinel, "from": sentinel}}
+		}
+		if stateJSON, err = sjson.Set(stateJSON, p, value); err != nil {
 			t.Fatalf("redactedAPIConfigKeys: sjson.Set(%q): %v", p, err)
 		}
 	}
