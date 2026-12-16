@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -92,18 +93,23 @@ func AssertSource(t *testing.T, source string, testConfigs []configs.TestConfig)
 
 	sources := &mockSourcesService{}
 
-	sources.On("Create", mock.Anything, &client.Source{
+	createConfig := expectedSourceConfig(cm, cfg.APICreate)
+	updateConfig := expectedSourceConfig(cm, cfg.APIUpdate)
+
+	sources.On("Create", mock.Anything, sourceMatcher(&client.Source{
 		Type:                 cm.APIType,
 		Name:                 "example",
 		IsEnabled:            true,
+		Config:               createConfig,
 		GeoEnrichmentEnabled: createGeo,
 		Transient:            createTransientAPI,
-	}).Return(&client.Source{
+	})).Return(&client.Source{
 		ID:                   "some-id",
 		Type:                 cm.APIType,
 		Name:                 "example",
 		IsEnabled:            true,
 		WriteKey:             "some-write-key",
+		Config:               createConfig,
 		GeoEnrichmentEnabled: createGeo,
 		Transient:            createTransientAPI,
 		CreatedAt:            testutil.TimePtr(time.Date(2010, 1, 2, 3, 4, 5, 0, time.UTC)),
@@ -112,14 +118,15 @@ func AssertSource(t *testing.T, source string, testConfigs []configs.TestConfig)
 
 	updateName := "example-updated"
 
-	sources.On("Update", mock.Anything, &client.Source{
+	sources.On("Update", mock.Anything, sourceMatcher(&client.Source{
 		ID:                   "some-id",
 		Type:                 cm.APIType,
 		Name:                 updateName,
 		IsEnabled:            true,
+		Config:               updateConfig,
 		GeoEnrichmentEnabled: updateGeo,
 		Transient:            updateTransientAPI,
-	}).Return(&client.Source{
+	})).Return(&client.Source{
 		ID:                   "some-id",
 		Type:                 cm.APIType,
 		Name:                 updateName,
@@ -136,6 +143,7 @@ func AssertSource(t *testing.T, source string, testConfigs []configs.TestConfig)
 		Name:                 "example",
 		IsEnabled:            true,
 		WriteKey:             "some-write-key",
+		Config:               createConfig,
 		GeoEnrichmentEnabled: createGeo,
 		Transient:            createTransientAPI,
 		CreatedAt:            testutil.TimePtr(time.Date(2010, 1, 2, 3, 4, 5, 0, time.UTC)),
@@ -148,6 +156,7 @@ func AssertSource(t *testing.T, source string, testConfigs []configs.TestConfig)
 		Name:                 updateName,
 		IsEnabled:            true,
 		WriteKey:             "some-write-key",
+		Config:               updateConfig,
 		GeoEnrichmentEnabled: updateGeo,
 		Transient:            updateTransientAPI,
 		CreatedAt:            testutil.TimePtr(time.Date(2010, 1, 2, 3, 4, 5, 0, time.UTC)),
@@ -207,6 +216,30 @@ func AssertSource(t *testing.T, source string, testConfigs []configs.TestConfig)
 				},
 			},
 		},
+	})
+}
+
+// expectedSourceConfig is the config a source sends: none for sources without
+// a config block, otherwise the given API JSON.
+func expectedSourceConfig(cm configs.ConfigMeta, apiJSON string) json.RawMessage {
+	if cm.SkipConfig {
+		return nil
+	}
+	return json.RawMessage(apiJSON)
+}
+
+// sourceMatcher matches a source on every field, comparing Config as JSON.
+func sourceMatcher(want *client.Source) interface{} {
+	return mock.MatchedBy(func(got *client.Source) bool {
+		if (want.Config == nil) != (got.Config == nil) {
+			return false
+		}
+		if want.Config != nil && !testutil.JSONEq(string(got.Config), string(want.Config)) {
+			return false
+		}
+		g, w := *got, *want
+		g.Config, w.Config = nil, nil
+		return reflect.DeepEqual(g, w)
 	})
 }
 

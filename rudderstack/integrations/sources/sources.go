@@ -22,6 +22,9 @@ var defaultSettingsSchema = map[string]*schema.Schema{
 	},
 }
 
+// webhookUserIDPathRegexp matches the userIdPath pattern in the webhook source definition.
+const webhookUserIDPathRegexp = `^$|^[A-Za-z_][A-Za-z0-9_-]{0,49}(\.[A-Za-z_][A-Za-z0-9_-]{0,49}){0,9}$`
+
 var defaultSettingsProperties = []c.ConfigProperty{
 	c.Simple("geoEnrichmentEnabled", "geo_enrichment_enabled"),
 	c.Negated("transient", "temporarily_store_events_for_retries"),
@@ -107,8 +110,27 @@ func init() {
 	})
 	c.Sources.Register("webhook", c.ConfigMeta{
 		APIType:        "webhook",
-		Properties:     []c.ConfigProperty{},
-		SkipConfig:     true,
+		OptionalConfig: true,
+		ConfigSchema: map[string]*schema.Schema{
+			"put_request_details_in_context": {
+				Type:     schema.TypeBool,
+				Optional: true,
+				Description: "Add the source request details (headers, query parameters and so on) " +
+					"to the event context.",
+			},
+			"user_id_path": {
+				Type:     schema.TypeString,
+				Optional: true,
+				Description: "Dot path in the webhook request body whose value is set as userId, " +
+					"for example `user_id` or `data.user.id`. Set it so users are counted " +
+					"correctly for MTU.",
+				ValidateDiagFunc: c.StringMatchesRegexp(webhookUserIDPathRegexp),
+			},
+		},
+		Properties: []c.ConfigProperty{
+			c.Simple("putRequestDetailsInContext", "put_request_details_in_context"),
+			c.Simple("userIdPath", "user_id_path", c.SkipZeroValue),
+		},
 		SettingsSchema: defaultSettingsSchema,
 		Settings:       defaultSettingsProperties,
 	})

@@ -10,8 +10,12 @@ type ConfigMeta struct {
 	// (e.g. 1, 2, ...). It is only meaningful for destinations today; sources
 	// and accounts leave it at the zero value. See rudderstack/configs/registries.go
 	// for the registration-time guards enforced on this field for destinations.
-	Version        int
-	SkipConfig     bool
+	Version    int
+	SkipConfig bool
+	// OptionalConfig makes the config block optional and computed: without a
+	// block the provider sends an empty config object on create and keeps the
+	// stored config on update. Sources only.
+	OptionalConfig bool
 	ConfigSchema   map[string]*schema.Schema
 	Properties     []ConfigProperty
 	SettingsSchema map[string]*schema.Schema

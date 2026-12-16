@@ -64,8 +64,9 @@ func resourceSourceSchema(cm configs.ConfigMeta) map[string]*schema.Schema {
 	if !cm.SkipConfig {
 		s["config"] = &schema.Schema{
 			Type:     schema.TypeList,
-			Optional: cm.SkipConfig,
-			Required: !cm.SkipConfig,
+			Optional: cm.OptionalConfig,
+			Computed: cm.OptionalConfig,
+			Required: !cm.OptionalConfig,
 			Description: "Source specific configuration. Check the nested block documenation " +
 				"for more information.",
 			MaxItems: 1,
@@ -194,8 +195,8 @@ func populateSourceFromState(cm configs.ConfigMeta, source *client.Source, d *sc
 	source.Name = d.Get("name").(string)
 	source.IsEnabled = d.Get("enabled").(bool)
 
-	if c := d.Get("config"); c != nil {
-		state, err := json.Marshal(c)
+	if !cm.SkipConfig {
+		state, err := json.Marshal(d.Get("config.0"))
 		if err != nil {
 			return err
 		}
