@@ -35,3 +35,7 @@
 - Match `client.Account.Definition.Type` directly against the lowercase Terraform destination key (for example, `linkedin_ads`) with `Definition.Category == "destination"`; do not substitute the uppercase destination API type or add a separate API-type lookup argument.
 - OAuth account names can contain vendor login emails or usernames. Acceptance-test diagnostics should log only the selected account ID and type, never `Account.Name`.
 - Keep `E2E_TESTING.md`'s `Plan-only exceptions` note: identify `TestAccSourceFacebookLeadAds` as intentionally skipping full CRUD because the catalog-hidden source is blocked by the backend resource gate, and retain the grep command that discovers all `acc.PlanOnly()` skip branches.
+
+## SDK-7364 — Script integrity removal coverage
+
+- For all six script-integrity keys, reviewer-requested unit and live CRUD coverage must exercise set → remove → empty stored API value → empty subsequent Terraform plan. A create/read round-trip alone cannot catch stale hashes retained by merge-update semantics.
