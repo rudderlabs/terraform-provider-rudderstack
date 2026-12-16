@@ -451,9 +451,9 @@ func TestAccSourceWebhookConfigRemoved(t *testing.T) {
 				user_id_path = "user_id"
 			}
 		`,
-		APICreate:       `{"userIdPath": "user_id"}`,
+		APICreate:       `{"putRequestDetailsInContext": false, "userIdPath": "user_id"}`,
 		TerraformUpdate: "",
-		APIUpdate:       `{"userIdPath": "user_id"}`,
+		APIUpdate:       `{"putRequestDetailsInContext": false, "userIdPath": "user_id"}`,
 	}})
 }
 

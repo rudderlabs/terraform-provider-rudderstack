@@ -131,6 +131,7 @@ func AssertSource(t *testing.T, source string, testConfigs []configs.TestConfig)
 		Type:                 cm.APIType,
 		Name:                 updateName,
 		IsEnabled:            true,
+		Config:               updateConfig,
 		GeoEnrichmentEnabled: updateGeo,
 		Transient:            updateTransientAPI,
 		CreatedAt:            testutil.TimePtr(time.Date(2010, 1, 2, 3, 4, 5, 0, time.UTC)),
