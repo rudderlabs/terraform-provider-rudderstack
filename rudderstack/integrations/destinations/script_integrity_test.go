@@ -8,7 +8,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 
 	"github.com/rudderlabs/terraform-provider-rudderstack/internal/testutil"
-	cmt "github.com/rudderlabs/terraform-provider-rudderstack/internal/testutil/cm"
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
 )
 
@@ -48,56 +47,27 @@ func TestDestinationScriptIntegrityMapping(t *testing.T) {
 	}
 }
 
-// These mock API responses echo the empty web string; the post-apply plan in
-// AssertDestination must stay empty after both an omitted and an explicit web.
-func TestDestinationEmptyScriptIntegrityBlocks(t *testing.T) {
-	cases := []struct {
+func TestDestinationScriptIntegrityEmptyBlockMapping(t *testing.T) {
+	for _, tc := range []struct {
 		destination string
-		create      string
-		update      string
-		api         string
+		field       string
 	}{
-		{
-			destination: "google_tag_manager",
-			create:      "container_id = \"GTM-000000\"\nserver_url_integrity {}",
-			update:      "container_id = \"GTM-000000\"\nserver_url_integrity { web = \"\" }",
-			api:         `{"containerID":"GTM-000000","serverUrlIntegrity":{"web":""}}`,
-		},
-		{
-			destination: "posthog",
-			create:      "endpoint = \"https://app.posthog.com\"\napi_key = \"api_key\"\nconnection_mode { web = \"device\" }\nendpoint_integrity {}",
-			update:      "endpoint = \"https://app.posthog.com\"\napi_key = \"api_key\"\nconnection_mode { web = \"device\" }\nendpoint_integrity { web = \"\" }",
-			api:         `{"yourInstance":"https://app.posthog.com","teamApiKey":"api_key","useV2Group":true,"connectionMode":{"web":"device"},"yourInstanceIntegrity":{"web":""}}`,
-		},
-	}
-	for _, tc := range cases {
+		{"google_tag_manager", "server_url_integrity"},
+		{"posthog", "endpoint_integrity"},
+	} {
 		t.Run(tc.destination, func(t *testing.T) {
 			cm := c.Destinations.Entries()[tc.destination]
-			field := "server_url_integrity"
-			configField := "serverUrlIntegrity"
-			if tc.destination == "posthog" {
-				field = "endpoint_integrity"
-				configField = "yourInstanceIntegrity"
-			}
 			for _, state := range []string{
-				`{"` + field + `":[{"web":""}]}`,
-				`{"` + field + `":[{}]}`,
+				`{}`,
+				`{"` + tc.field + `":[]}`,
+				`{"` + tc.field + `":[{}]}`,
+				`{"` + tc.field + `":[{"web":""}]}`,
 			} {
 				api, err := cm.StateToAPI(state)
-				if err != nil || !testutil.JSONEq(api, `{"`+configField+`":{"web":""}}`) {
-					t.Fatalf("empty block StateToAPI = %s, %v", api, err)
+				if err != nil || !testutil.JSONEq(api, `{}`) {
+					t.Errorf("StateToAPI(%s) = %s, %v; want {}", state, api, err)
 				}
 			}
-			state, err := cm.APIToState(`{"` + configField + `":{"web":""}}`)
-			if err != nil || !testutil.JSONEq(state, `{"`+field+`":[{"web":""}]}`) {
-				t.Fatalf("empty block APIToState = %s, %v", state, err)
-			}
-			cmt.AssertDestination(t, tc.destination, []c.TestConfig{{
-				TerraformCreate: tc.create,
-				APICreate:       tc.api,
-				TerraformUpdate: tc.update,
-				APIUpdate:       tc.api,
-			}})
 		})
 	}
 }

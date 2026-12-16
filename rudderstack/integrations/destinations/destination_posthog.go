@@ -26,7 +26,7 @@ func init() {
 
 	properties := []c.ConfigProperty{
 		c.Simple("yourInstance", "endpoint"),
-		webScriptIntegrity("yourInstanceIntegrity", "endpoint_integrity"),
+		c.Simple("yourInstanceIntegrity.web", "endpoint_integrity.0.web", c.SkipZeroValue),
 		c.Simple("teamApiKey", "api_key"),
 		c.Simple("useV2Group", "use_v2_group"),
 		c.Simple("connectionMode.web", "connection_mode.0.web", c.SkipZeroValue),

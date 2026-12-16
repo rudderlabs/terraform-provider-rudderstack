@@ -13,7 +13,7 @@ func init() {
 	properties := []c.ConfigProperty{
 		c.Simple("containerID", "container_id"),
 		c.Simple("serverUrl", "server_url", c.SkipZeroValue),
-		webScriptIntegrity("serverUrlIntegrity", "server_url_integrity"),
+		c.Simple("serverUrlIntegrity.web", "server_url_integrity.0.web", c.SkipZeroValue),
 		c.ArrayWithStrings("whitelistedEvents", "eventName", "event_filtering.0.whitelist"),
 		c.ArrayWithStrings("blacklistedEvents", "eventName", "event_filtering.0.blacklist"),
 		c.Discriminator("eventFilteringOption", c.DiscriminatorValues{
