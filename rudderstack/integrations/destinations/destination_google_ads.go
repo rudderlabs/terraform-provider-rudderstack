@@ -17,7 +17,7 @@ func init() {
 	properties := []c.ConfigProperty{
 		c.Simple("conversionID", "conversion_id"),
 		c.Simple("sdkBaseUrl", "sdk_base_url", c.SkipZeroValue),
-		c.Simple("sdkBaseUrlIntegrity", "sdk_base_url_integrity", c.SkipZeroValue),
+		scriptIntegrityProperty("sdkBaseUrlIntegrity", "sdk_base_url_integrity"),
 		c.ArrayWithObjects("pageLoadConversions", "page_load_conversions", map[string]interface{}{
 			"conversionLabel": "label",
 			"name":            "name",

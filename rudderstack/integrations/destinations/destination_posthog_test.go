@@ -24,7 +24,8 @@ var posthogTestConfigs = []c.TestConfig{
 				"useV2Group": true,
 				"connectionMode": {
 					"iosSwift": "cloud"
-				}
+				},
+				"yourInstanceIntegrity": {"web": ""}
 			}`,
 		TerraformUpdate: `
 				endpoint = "https://app.posthog.com"

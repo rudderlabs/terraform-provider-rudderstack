@@ -14,7 +14,8 @@ var googleTagManagerTestConfigs = []c.TestConfig{
 				container_id = "GTM-000000"
 			`,
 		APICreate: `{
-				"containerID": "GTM-000000"
+				"containerID": "GTM-000000",
+				"serverUrlIntegrity": {"web": ""}
 			}`,
 		TerraformUpdate: `
 				container_id = "GTM-000000"

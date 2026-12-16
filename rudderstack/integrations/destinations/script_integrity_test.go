@@ -8,6 +8,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 
 	"github.com/rudderlabs/terraform-provider-rudderstack/internal/testutil"
+	acc "github.com/rudderlabs/terraform-provider-rudderstack/internal/testutil/acc"
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
 )
 
@@ -35,13 +36,24 @@ func TestDestinationScriptIntegrityMapping(t *testing.T) {
 			if err != nil || !testutil.JSONEq(state, tc.state) {
 				t.Fatalf("APIToState = %s, %v; want %s", state, err, tc.state)
 			}
+			// The API merges updates: a removed integrity field must be sent as
+			// empty rather than omitted, even when no hash was configured.
+			cleared := map[string]string{
+				"google_analytics4":  `{"sdkBaseUrlIntegrity":""}`,
+				"google_ads":         `{"sdkBaseUrlIntegrity":""}`,
+				"adobe_analytics":    `{"proxyNormalUrlIntegrity":"","proxyHeartbeatUrlIntegrity":""}`,
+				"google_tag_manager": `{"serverUrlIntegrity":{"web":""}}`,
+				"posthog":            `{"yourInstanceIntegrity":{"web":""}}`,
+			}[tc.destination]
 			api, err = cm.StateToAPI(`{}`)
-			if err != nil || !testutil.JSONEq(api, `{}`) {
-				t.Fatalf("unset StateToAPI = %s, %v; want {}", api, err)
+			if err != nil || !testutil.JSONEq(api, cleared) {
+				t.Fatalf("removed StateToAPI = %s, %v; want %s", api, err, cleared)
 			}
-			state, err = cm.APIToState(`{}`)
-			if err != nil || !testutil.JSONEq(state, `{}`) {
-				t.Fatalf("unset APIToState = %s, %v; want {}", state, err)
+			for _, response := range []string{`{}`, cleared} {
+				state, err = cm.APIToState(response)
+				if err != nil || !testutil.JSONEq(state, `{}`) {
+					t.Fatalf("cleared APIToState(%s) = %s, %v; want {}", response, state, err)
+				}
 			}
 		})
 	}
@@ -64,10 +76,36 @@ func TestDestinationScriptIntegrityEmptyBlockMapping(t *testing.T) {
 				`{"` + tc.field + `":[{"web":""}]}`,
 			} {
 				api, err := cm.StateToAPI(state)
-				if err != nil || !testutil.JSONEq(api, `{}`) {
-					t.Errorf("StateToAPI(%s) = %s, %v; want {}", state, api, err)
+				want := map[string]string{
+					"google_tag_manager": `{"serverUrlIntegrity":{"web":""}}`,
+					"posthog":            `{"yourInstanceIntegrity":{"web":""}}`,
+				}[tc.destination]
+				if err != nil || !testutil.JSONEq(api, want) {
+					t.Errorf("StateToAPI(%s) = %s, %v; want %s", state, api, err, want)
 				}
 			}
+		})
+	}
+}
+
+func TestAccDestinationScriptIntegrityRemoval(t *testing.T) {
+	const hash = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	for _, tc := range []struct {
+		destination string
+		base        string
+		withHash    string
+		cleared     string
+	}{
+		{"google_analytics4", "api_secret = \"...\"\nclient_type = \"gtag\"\nmeasurement_id = \"G-000000\"", `sdk_base_url_integrity = "` + hash + `"`, `{"sdkBaseUrlIntegrity":""}`},
+		{"google_ads", `conversion_id = "AW-00000000"`, `sdk_base_url_integrity = "` + hash + `"`, `{"sdkBaseUrlIntegrity":""}`},
+		{"adobe_analytics", `report_suite_ids = "id001, id002"`, `proxy_normal_url_integrity = "` + hash + "\"\n" + `proxy_heartbeat_url_integrity = "` + hash + `"`, `{"proxyNormalUrlIntegrity":"","proxyHeartbeatUrlIntegrity":""}`},
+		{"google_tag_manager", `container_id = "GTM-000000"`, `server_url_integrity { web = "` + hash + `" }`, `{"serverUrlIntegrity":{"web":""}}`},
+		{"posthog", "endpoint = \"https://app.posthog.com\"\napi_key = \"api_key\"\nconnection_mode { web = \"device\" }", `endpoint_integrity { web = "` + hash + `" }`, `{"yourInstanceIntegrity":{"web":""}}`},
+	} {
+		t.Run(tc.destination, func(t *testing.T) {
+			// Every run sets a hash, removes it, verifies the stored empty
+			// value, and checks that the next plan is empty.
+			acc.AccAssertDestinationIntegrityRemoval(t, tc.destination, tc.base+"\n"+tc.withHash, tc.base, tc.cleared)
 		})
 	}
 }

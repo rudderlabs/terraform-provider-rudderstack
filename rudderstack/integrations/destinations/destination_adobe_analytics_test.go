@@ -22,7 +22,9 @@ var adobeAnalyticsTestConfigs = []c.TestConfig{
   				"preferVisitorId": false,
   				"trackPageName": true,
   				"timestampOption": "disabled",
-  				"productIdentifier": "name"
+				"productIdentifier": "name",
+				"proxyNormalUrlIntegrity": "",
+				"proxyHeartbeatUrlIntegrity": ""
 			}`,
 		TerraformUpdate: `
 				report_suite_ids = "id003, id004"

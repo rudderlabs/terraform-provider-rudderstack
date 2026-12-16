@@ -94,6 +94,51 @@ func AccAssertDestination(t *testing.T, destination string, testConfigs []config
 	})
 }
 
+// AccAssertDestinationIntegrityRemoval applies a hash, removes it, verifies
+// that the merge-update API stores an empty value, and relies on the automatic
+// post-apply plan check to catch drift after each step.
+func AccAssertDestinationIntegrityRemoval(t *testing.T, destination string, configured, removed string, expectedClear string) {
+	t.Helper()
+
+	resourceName := fmt.Sprintf("rudderstack_destination_%s.test", destination)
+	name := RandomName(destination + "-integrity-clear")
+	if PlanOnly() {
+		t.Parallel()
+		ensureDummyToken(t)
+		resource.UnitTest(t, resource.TestCase{
+			ProviderFactories: TestAccProviderFactories,
+			Steps: []resource.TestStep{{
+				Config:             testAccDestinationConfig(destination, name, configured),
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+			}},
+		})
+		return
+	}
+
+	cm := configs.Destinations.Entries()[destination]
+	resource.Test(t, resource.TestCase{
+		PreCheck:          func() { TestAccPreCheck(t) },
+		ProviderFactories: TestAccProviderFactories,
+		CheckDestroy:      testAccCheckDestinationDestroy(destination),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDestinationConfig(destination, name, configured),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDestinationExists(resourceName),
+					testAccCheckDestinationVersion(resourceName, cm.Version),
+				),
+			},
+			{
+				Config: testAccDestinationConfig(destination, name, removed),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDestinationAPIConfig(resourceName, "integrity removed", expectedClear, nil),
+				),
+			},
+		},
+	})
+}
+
 // RandomName generates a unique resource name with a tf-acc- prefix for test isolation.
 func RandomName(prefix string) string {
 	n, err := rand.Int(rand.Reader, big.NewInt(1<<62))

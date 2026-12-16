@@ -19,7 +19,8 @@ var googleAnalytics4TestConfigs = []c.TestConfig{
 				"apiSecret": "...",
 				"typesOfClient": "gtag",
 				"measurementId": "G-000000",
-				"debugMode": false
+				"debugMode": false,
+				"sdkBaseUrlIntegrity": ""
 			}`,
 		TerraformUpdate: `
 				api_secret = "..."

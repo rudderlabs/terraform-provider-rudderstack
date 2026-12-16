@@ -20,7 +20,8 @@ var googleAdsTestConfigs = []c.TestConfig{
 		APICreate: `{
 				"conversionID": "AW-00000000",
 				"conversionLinker": true,
-				"sendPageView": true
+				"sendPageView": true,
+				"sdkBaseUrlIntegrity": ""
 			}`,
 		TerraformUpdate: `
 				conversion_id = "AW-00000000"
