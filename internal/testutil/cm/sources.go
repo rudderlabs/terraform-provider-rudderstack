@@ -91,17 +91,11 @@ func AssertSource(t *testing.T, source string, testConfigs []configs.TestConfig)
 	updateGeo, updateTransientAPI := sourceSettingsFromAPIJSON(updateSettingsJSON)
 
 	sources := &mockSourcesService{}
-	var sourceConfig json.RawMessage
-	if cm.APIType == "webhook" {
-		// The generic webhook API requires an object even without a config block.
-		sourceConfig = json.RawMessage("{}")
-	}
 
 	sources.On("Create", mock.Anything, &client.Source{
 		Type:                 cm.APIType,
 		Name:                 "example",
 		IsEnabled:            true,
-		Config:               sourceConfig,
 		GeoEnrichmentEnabled: createGeo,
 		Transient:            createTransientAPI,
 	}).Return(&client.Source{
@@ -123,7 +117,6 @@ func AssertSource(t *testing.T, source string, testConfigs []configs.TestConfig)
 		Type:                 cm.APIType,
 		Name:                 updateName,
 		IsEnabled:            true,
-		Config:               sourceConfig,
 		GeoEnrichmentEnabled: updateGeo,
 		Transient:            updateTransientAPI,
 	}).Return(&client.Source{

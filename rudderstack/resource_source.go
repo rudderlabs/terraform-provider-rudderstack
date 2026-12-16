@@ -205,11 +205,6 @@ func populateSourceFromState(cm configs.ConfigMeta, source *client.Source, d *sc
 		}
 		source.Config = json.RawMessage(apiConfig)
 	}
-	// The generic webhook source has no Terraform config block, but its API
-	// definition requires config to be an object rather than null.
-	if cm.APIType == "webhook" && source.Config == nil {
-		source.Config = json.RawMessage("{}")
-	}
 	if cm.SettingsSchema != nil {
 		if s, _ := d.Get("settings").([]interface{}); len(s) > 0 {
 			state, err := json.Marshal(s[0])
