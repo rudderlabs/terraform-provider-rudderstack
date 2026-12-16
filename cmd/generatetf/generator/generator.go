@@ -610,14 +610,6 @@ func ctyValue(x interface{}) cty.Value {
 				}
 			}
 		}
-		// HCL lists can contain object expressions with different optional fields.
-		// cty.ListVal requires identical element types and panics for those lists;
-		// a tuple preserves both the original object shapes and their order in HCL.
-		for _, val := range values[1:] {
-			if !val.Type().Equals(values[0].Type()) {
-				return cty.TupleVal(values)
-			}
-		}
 		return cty.ListVal(values)
 	case map[string]interface{}:
 		values := map[string]cty.Value{}

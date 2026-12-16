@@ -58,14 +58,6 @@ var httpV2TestConfigs = []c.TestConfig{{
 			max_batch_size = "5"
 		}
 		connection_mode { web = "cloud" }
-		one_trust_cookie_categories {
-			web = [{one_trust_cookie_category = "marketing"}, {one_trust_cookie_category = "analytics"}]
-			android = [{one_trust_cookie_category = "mobile"}]
-		}
-		ketch_consent_purposes {
-			web = [{purpose = "advertising"}]
-			ios = [{purpose = "measurement"}]
-		}
 		consent_management {
 			web = [{provider = "custom", resolution_strategy = "and", consents = ["marketing"]}]
 		}
@@ -86,8 +78,6 @@ var httpV2TestConfigs = []c.TestConfig{{
 			{"name":"users","events":["User Created"],"pathParams":[{"path":"users"}],"queryParams":[{"to":"source","from":"web"}],"maxBatchSize":"5"}
 		],
 		"connectionMode":{"web":"cloud"},
-		"oneTrustCookieCategories":{"web":[{"oneTrustCookieCategory":"marketing"},{"oneTrustCookieCategory":"analytics"}],"android":[{"oneTrustCookieCategory":"mobile"}]},
-		"ketchConsentPurposes":{"web":[{"purpose":"advertising"}],"ios":[{"purpose":"measurement"}]},
 		"consentManagement":{"web":[{"provider":"custom","resolutionStrategy":"and","consents":[{"consent":"marketing"}]}]}
 	}`,
 }}
@@ -116,20 +106,22 @@ func TestHTTPV2ConfigSchema(t *testing.T) {
 	for _, key := range []string{"api_url", "authentication_enabled", "method", "format", "supported_message_types", "request_body_template"} {
 		require.True(t, cm.ConfigSchema[key].Required, key)
 	}
-	for _, key := range []string{"auth", "bearer_token", "username", "password", "api_key_name", "api_key_value", "warehouse"} {
+	for _, key := range []string{"auth", "bearer_token", "username", "password", "api_key_name", "api_key_value", "warehouse", "one_trust_cookie_categories", "ketch_consent_purposes"} {
 		_, exists := cm.ConfigSchema[key]
 		assert.False(t, exists, key)
 	}
-	assert.True(t, cm.ConfigSchema["headers"].Sensitive)
-	assert.Contains(t, cm.SensitiveConfigPaths(), "headers")
+	// The API returns headers in plain text, so they must not be restored from state.
+	assert.False(t, cm.ConfigSchema["headers"].Sensitive)
+	assert.NotContains(t, cm.SensitiveConfigPaths(), "headers")
+	for _, key := range []string{"headers", "query_params"} {
+		assert.True(t, cm.ConfigSchema[key].Elem.(*schema.Resource).Schema["from"].Required, key)
+	}
+	assert.True(t, cm.ConfigSchema["path_params"].Elem.(*schema.Resource).Schema["path"].Required)
+	_, errs := cm.ConfigSchema["rudder_account_id"].ValidateFunc("", "rudder_account_id")
+	assert.Empty(t, errs, "empty rudder_account_id must be accepted when authentication is disabled")
 	mode := cm.ConfigSchema["connection_mode"].Elem.(*schema.Resource).Schema
 	_, hasWarehouse := mode["warehouse"]
 	assert.False(t, hasWarehouse)
-	for _, key := range []string{"one_trust_cookie_categories", "ketch_consent_purposes"} {
-		entries := cm.ConfigSchema[key].Elem.(*schema.Resource).Schema
-		assert.Contains(t, entries, "web")
-		assert.NotContains(t, entries, "android_kotlin")
-	}
 }
 
 func TestHTTPV2OverridePresenceAndClearing(t *testing.T) {
@@ -160,14 +152,4 @@ func TestHTTPV2OverridePresenceAndClearing(t *testing.T) {
 	assert.Contains(t, group, "path_params")
 	assert.NotContains(t, group, "query_params")
 	assert.NotContains(t, group, "request_body_template")
-}
-
-func TestHTTPV2OptionalFieldsAndConsent(t *testing.T) {
-	cm := c.Destinations.Entries()["http_v2"]
-	api := `{"authenticationEnabled":false,"eventOverrides":[{"name":"query","events":["Order Placed"],"queryParams":[{"to":"id","from":"$$.events[0].id"}]}],"oneTrustCookieCategories":{"web":[{"oneTrustCookieCategory":"category"}]},"ketchConsentPurposes":{"web":[{"purpose":"purpose"}]}}`
-	state, err := cm.APIToState(api)
-	require.NoError(t, err)
-	rebuilt, err := cm.StateToAPI(state)
-	require.NoError(t, err)
-	assert.JSONEq(t, api, rebuilt)
 }

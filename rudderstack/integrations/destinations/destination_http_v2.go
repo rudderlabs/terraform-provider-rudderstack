@@ -4,8 +4,6 @@ import (
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
-	"github.com/tidwall/gjson"
-	"github.com/tidwall/sjson"
 
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
 )
@@ -34,7 +32,10 @@ func init() {
 		c.ArrayWithObjects("queryParams", "query_params", map[string]interface{}{"to": "to", "from": "from"}),
 		c.ArrayWithObjects("pathParams", "path_params", map[string]interface{}{"path": "path"}),
 		c.Simple("maxBatchSize", "max_batch_size", c.SkipZeroValue),
-		httpEventOverridesProperty(),
+		c.ArrayWithObjects("eventOverrides", "event_overrides", map[string]interface{}{
+			"name": "name", "events": "events", "pathParams": "path_params", "queryParams": "query_params",
+			"requestBodyTemplate": "request_body_template", "maxBatchSize": "max_batch_size",
+		}),
 	}
 
 	destinationSchema := map[string]*schema.Schema{
@@ -49,8 +50,8 @@ func init() {
 		},
 		"rudder_account_id": {
 			Type: schema.TypeString, Optional: true,
-			Description:  "Account ID to use when authentication_enabled is true. Credentials belong to the account, not this destination.",
-			ValidateFunc: validation.StringLenBetween(1, 100),
+			Description:  "Account ID to use when authentication_enabled is true; may be empty when authentication is disabled. Credentials belong to the account, not this destination.",
+			ValidateFunc: validation.StringLenBetween(0, 100),
 		},
 		"method": {
 			Type: schema.TypeString, Required: true,
@@ -72,8 +73,8 @@ func init() {
 			Description: "Message types to deliver to this destination.",
 			Elem:        &schema.Schema{Type: schema.TypeString, ValidateFunc: validation.StringInSlice([]string{"identify", "track", "page", "screen", "group", "alias"}, false)},
 		},
-		"headers":      httpV2KeyValueList("Custom HTTP headers (may contain credentials); prefer the referenced account for authentication. This list is sensitive and may still be stored in Terraform state.", true),
-		"query_params": httpV2KeyValueList("Ordered query parameters.", false),
+		"headers":      httpV2KeyValueList("Custom HTTP headers; each item requires both `to` and `from`. Values are stored in plain text in Terraform state and returned by the API; put credentials on the referenced account instead.", true),
+		"query_params": httpV2KeyValueList("Ordered query parameters; each item requires both `to` and `from`.", false),
 		"path_params":  httpV2PathParamsList(),
 		"max_batch_size": {
 			Type: schema.TypeString, Optional: true,
@@ -87,7 +88,7 @@ func init() {
 				"name":                  {Type: schema.TypeString, Required: true, ValidateFunc: validation.All(validation.StringIsNotWhiteSpace, validation.StringLenBetween(1, 100))},
 				"events":                {Type: schema.TypeList, Required: true, MinItems: 1, MaxItems: 100, Elem: &schema.Schema{Type: schema.TypeString, ValidateFunc: validation.StringIsNotWhiteSpace}},
 				"path_params":           httpV2PathParamsList(),
-				"query_params":          httpV2KeyValueList("Override query parameters.", false),
+				"query_params":          httpV2KeyValueList("Override query parameters; each item requires both `to` and `from`.", false),
 				"request_body_template": {Type: schema.TypeString, Optional: true, ValidateDiagFunc: c.StringMatchesRegexp(`^[\s\S]+$`)},
 				"max_batch_size":        {Type: schema.TypeString, Optional: true, ValidateDiagFunc: c.StringMatchesRegexp(`^([1-9][0-9]{0,2}|[1-4][0-9]{3}|5000)$`)},
 			}},
@@ -108,26 +109,6 @@ func init() {
 		connectionSchema[key] = &schema.Schema{Type: schema.TypeString, Optional: true, ValidateFunc: validation.StringInSlice([]string{"cloud"}, false)}
 	}
 
-	// These legacy source-scoped consent keys are explicit in the HTTP v2 schema,
-	// unlike the common consent_management provider list.
-	consentSources := []string{"android", "ios", "web", "unity", "amp", "cloud", "reactnative", "flutter", "cordova", "shopify"}
-	for _, field := range []struct{ api, tf, item string }{
-		{"oneTrustCookieCategories", "one_trust_cookie_categories", "oneTrustCookieCategory"},
-		{"ketchConsentPurposes", "ketch_consent_purposes", "purpose"},
-	} {
-		fields := map[string]*schema.Schema{}
-		for _, sourceType := range consentSources {
-			properties = append(properties, c.ArrayWithObjects(field.api+"."+sourceType, field.tf+".0."+sourceType, map[string]interface{}{field.item: camelToSnake(field.item)}))
-			fields[sourceType] = &schema.Schema{
-				Type: schema.TypeList, Optional: true, ConfigMode: schema.SchemaConfigModeAttr,
-				Elem: &schema.Resource{Schema: map[string]*schema.Schema{
-					camelToSnake(field.item): {Type: schema.TypeString, Optional: true, ValidateFunc: validation.StringLenBetween(0, 100)},
-				}},
-			}
-		}
-		destinationSchema[field.tf] = &schema.Schema{Type: schema.TypeList, Optional: true, MaxItems: 1, Elem: &schema.Resource{Schema: fields}}
-	}
-
 	properties = append(properties, commonProperties...)
 	c.Destinations.Register("http_v2", c.ConfigMeta{APIType: "HTTP", Version: 2, Properties: properties, ConfigSchema: destinationSchema})
 }
@@ -139,84 +120,29 @@ func httpV2KeyValueList(description string, header bool) *schema.Schema {
 	} else {
 		key.ValidateDiagFunc = c.StringMatchesRegexp(`^[A-Za-z0-9!#$%&'*+.^_` + "`" + `|~\- ]{1,100}$`)
 	}
-	return &schema.Schema{Type: schema.TypeList, Optional: true, ConfigMode: schema.SchemaConfigModeAttr, Description: description, Sensitive: header,
+	return &schema.Schema{Type: schema.TypeList, Optional: true, ConfigMode: schema.SchemaConfigModeAttr, Description: description,
 		Elem: &schema.Resource{Schema: map[string]*schema.Schema{
 			"to":   key,
-			"from": {Type: schema.TypeString, Optional: true},
+			"from": {Type: schema.TypeString, Required: true},
 		}},
 	}
 }
 
 func httpV2PathParamsList() *schema.Schema {
-	return &schema.Schema{Type: schema.TypeList, Optional: true, ConfigMode: schema.SchemaConfigModeAttr, Description: "Ordered path segments.",
-		Elem: &schema.Resource{Schema: map[string]*schema.Schema{"path": {Type: schema.TypeString, Optional: true}}},
-	}
-}
-
-func httpEventOverridesProperty() c.ConfigProperty {
-	fields := map[string]string{
-		"name": "name", "events": "events", "pathParams": "path_params", "queryParams": "query_params",
-		"requestBodyTemplate": "request_body_template", "maxBatchSize": "max_batch_size",
-	}
-	inverse := map[string]string{}
-	for api, tf := range fields {
-		inverse[tf] = api
-	}
-	convert := func(items []interface{}, names map[string]string, writingAPI bool) []interface{} {
-		out := make([]interface{}, 0, len(items))
-		for _, raw := range items {
-			obj := map[string]interface{}{}
-			for key, value := range raw.(map[string]interface{}) {
-				name, ok := names[key]
-				if !ok {
-					continue
-				}
-				if writingAPI && key != "name" && key != "events" && key != "path_params" && key != "query_params" && c.SkipZeroValue(value) {
-					continue
-				}
-				obj[name] = value // Nested path/query item keys are identical on both sides.
-			}
-			out = append(out, obj)
-		}
-		return out
-	}
-	return c.ConfigProperty{
-		FromStateFunc: func(config, state string) (string, error) {
-			v := gjson.Get(state, "event_overrides")
-			if !v.Exists() || !v.IsArray() || len(v.Array()) == 0 {
-				return config, nil
-			}
-			return sjson.Set(config, "eventOverrides", convert(v.Value().([]interface{}), inverse, true))
-		},
-		ToStateFunc: func(state, config string) (string, error) {
-			v := gjson.Get(config, "eventOverrides")
-			if !v.Exists() || !v.IsArray() {
-				return state, nil
-			}
-			return sjson.Set(state, "event_overrides", convert(v.Value().([]interface{}), fields, false))
-		},
+	return &schema.Schema{Type: schema.TypeList, Optional: true, ConfigMode: schema.SchemaConfigModeAttr, Description: "Ordered path segments; each item requires `path`.",
+		Elem: &schema.Resource{Schema: map[string]*schema.Schema{"path": {Type: schema.TypeString, Required: true}}},
 	}
 }
 
 // HTTPV2OverrideConfig removes SDK-injected zero values for omitted override fields.
 // In particular, an explicitly empty parameter list clears inherited parameters,
 // whereas an omitted list must not be sent to the API.
+//
+// Only Create and Update call it, where the raw config is fully known and its
+// override blocks line up one-to-one with config["event_overrides"].
 func HTTPV2OverrideConfig(config map[string]interface{}, raw cty.Value) map[string]interface{} {
-	if raw.IsNull() || !raw.IsKnown() || !raw.Type().IsObjectType() {
-		return config
-	}
-	blocks := raw.GetAttr("config")
-	if !blocks.IsKnown() || blocks.IsNull() || blocks.LengthInt() == 0 {
-		return config
-	}
-	overrides := blocks.Index(cty.NumberIntVal(0)).GetAttr("event_overrides")
-	if !overrides.IsKnown() || overrides.IsNull() {
-		return config
-	}
-	groups, ok := config["event_overrides"].([]interface{})
-	if !ok || len(groups) != overrides.LengthInt() {
-		return config
-	}
+	overrides := raw.GetAttr("config").Index(cty.NumberIntVal(0)).GetAttr("event_overrides")
+	groups := config["event_overrides"].([]interface{})
 	result := make(map[string]interface{}, len(config))
 	for key, value := range config {
 		result[key] = value
@@ -226,7 +152,7 @@ func HTTPV2OverrideConfig(config map[string]interface{}, raw cty.Value) map[stri
 		fields := make(map[string]interface{}, len(group.(map[string]interface{})))
 		rawGroup := overrides.Index(cty.NumberIntVal(int64(i)))
 		for key, value := range group.(map[string]interface{}) {
-			if rawGroup.IsKnown() && !rawGroup.GetAttr(key).IsNull() {
+			if !rawGroup.GetAttr(key).IsNull() {
 				fields[key] = value
 			}
 		}

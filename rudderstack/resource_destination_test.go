@@ -276,18 +276,19 @@ func destinationImportConfigMeta(apiType string, version int) configs.ConfigMeta
 	}
 }
 
-func TestResourceDestinationHTTPV2ImportThenUpdate(t *testing.T) {
-	cm := destinationImportConfigMeta("HTTP", 2)
+func TestResourceDestinationImportThenUpdate(t *testing.T) {
+	// Not HTTP v2: its override handling needs the raw HCL config that a real apply supplies.
+	cm := destinationImportConfigMeta("EXAMPLE", 2)
 	service := &destinationImportTestService{}
 	service.On("Get", mock.Anything, "some-id").Return(&client.Destination{
-		ID: "some-id", Type: "HTTP", Version: 2, Name: "imported", IsEnabled: true,
+		ID: "some-id", Type: "EXAMPLE", Version: 2, Name: "imported", IsEnabled: true,
 	}, nil).Once() // Import read; the definition guard runs inside it.
 	service.On("Update", mock.Anything, mock.MatchedBy(func(dest *client.Destination) bool {
-		return dest.ID == "some-id" && dest.Type == "HTTP" && dest.Version == 2 &&
+		return dest.ID == "some-id" && dest.Type == "EXAMPLE" && dest.Version == 2 &&
 			dest.Name == "updated" && !dest.IsEnabled
 	})).Return(&client.Destination{ID: "some-id"}, nil).Once()
 	service.On("Get", mock.Anything, "some-id").Return(&client.Destination{
-		ID: "some-id", Type: "HTTP", Version: 2, Name: "updated", IsEnabled: false,
+		ID: "some-id", Type: "EXAMPLE", Version: 2, Name: "updated", IsEnabled: false,
 	}, nil).Once() // Post-update read.
 
 	d := schema.TestResourceDataRaw(t, resourceDestinationSchema(cm), map[string]interface{}{"name": "imported"})
@@ -329,20 +330,19 @@ func (s *destinationImportTestService) Delete(ctx context.Context, id string) er
 	return s.Called(ctx, id).Error(0)
 }
 
-// The backend redacts Sensitive fields from responses. storeDestinationToState
-// must keep the secret already in state rather than clear it, else the field
-// shows perpetual plan drift.
-func TestStoreHTTPV2DestinationPreservesRedactedHeaders(t *testing.T) {
+// The API returns HTTP v2 headers in plain text, so a header changed outside
+// Terraform must reach state and show up in the plan rather than be masked.
+func TestStoreHTTPV2DestinationReadsHeadersFromAPI(t *testing.T) {
 	cm := configs.Destinations.Entries()["http_v2"]
 	d := schema.TestResourceDataRaw(t, resourceDestinationSchema(cm), map[string]interface{}{
 		"name":   "http-test",
-		"config": []interface{}{map[string]interface{}{"headers": []interface{}{map[string]interface{}{"to": "Authorization", "from": "secret-token"}}}},
+		"config": []interface{}{map[string]interface{}{"headers": []interface{}{map[string]interface{}{"to": "x-origin", "from": "terraform"}}}},
 	})
-	remote := &client.Destination{ID: "id", Name: "http-test", Config: json.RawMessage(`{"headers":[]}`)}
+	remote := &client.Destination{ID: "id", Name: "http-test", Config: json.RawMessage(`{"headers":[{"to":"x-origin","from":"changed-in-ui"}]}`)}
 	require.NoError(t, storeDestinationToState(cm, remote, d))
 	headers := d.Get("config.0.headers").([]interface{})
 	require.Len(t, headers, 1)
-	assert.Equal(t, "secret-token", headers[0].(map[string]interface{})["from"])
+	assert.Equal(t, "changed-in-ui", headers[0].(map[string]interface{})["from"])
 }
 
 func TestStoreDestinationToState_PreservesRedactedSecret(t *testing.T) {

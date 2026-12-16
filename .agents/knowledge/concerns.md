@@ -79,4 +79,4 @@
 
 ## INT-7840 — HTTP v2 override block normalization
 
-- Terraform Plugin SDK normalizes absent optional nested collections in repeated `event_overrides` blocks to empty slices after refresh. The HTTP v2 adapter therefore omits empty optional arrays on API writes; explicitly empty arrays cannot currently round-trip distinctly from omitted ones without changing the Terraform representation or adding presence markers. A `ConfigModeAttr` list of heterogeneous override objects is not a substitute: SDK object validation requires every declared element attribute even when marked Optional.
+- Writes keep the difference between an explicitly empty override `query_params`/`path_params` ("clear inherited") and an omitted one ("inherit"), because `HTTPV2OverrideConfig` reads the raw config. Plans do not: SDKv2 diffs lists by element count and has no null, so `[]` and omitted both count as 0 and switching between them plans no change. The switch only reaches the API when another field changes in the same apply. Fixing it needs a different Terraform representation (e.g. an explicit `clear_*` flag) or the plugin framework.
