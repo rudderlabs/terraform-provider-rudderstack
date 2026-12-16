@@ -74,21 +74,21 @@ func TestDestinationEmptyScriptIntegrityBlocks(t *testing.T) {
 		t.Run(tc.destination, func(t *testing.T) {
 			cm := c.Destinations.Entries()[tc.destination]
 			field := "server_url_integrity"
-			apiKey := "serverUrlIntegrity"
+			configField := "serverUrlIntegrity"
 			if tc.destination == "posthog" {
 				field = "endpoint_integrity"
-				apiKey = "yourInstanceIntegrity"
+				configField = "yourInstanceIntegrity"
 			}
 			for _, state := range []string{
 				`{"` + field + `":[{"web":""}]}`,
 				`{"` + field + `":[{}]}`,
 			} {
 				api, err := cm.StateToAPI(state)
-				if err != nil || !testutil.JSONEq(api, `{"`+apiKey+`":{"web":""}}`) {
+				if err != nil || !testutil.JSONEq(api, `{"`+configField+`":{"web":""}}`) {
 					t.Fatalf("empty block StateToAPI = %s, %v", api, err)
 				}
 			}
-			state, err := cm.APIToState(`{"` + apiKey + `":{"web":""}}`)
+			state, err := cm.APIToState(`{"` + configField + `":{"web":""}}`)
 			if err != nil || !testutil.JSONEq(state, `{"`+field+`":[{"web":""}]}`) {
 				t.Fatalf("empty block APIToState = %s, %v", state, err)
 			}
