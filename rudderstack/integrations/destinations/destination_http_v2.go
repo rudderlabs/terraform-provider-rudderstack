@@ -138,10 +138,14 @@ func httpV2PathParamsList() *schema.Schema {
 // In particular, an explicitly empty parameter list clears inherited parameters,
 // whereas an omitted list must not be sent to the API.
 //
-// Only Create and Update call it, where the raw config is fully known and its
-// override blocks line up one-to-one with config["event_overrides"].
+// Only Create and Update call it. With ignore_changes the plan can hold override
+// groups that the raw config lacks; those pass through as planned.
 func HTTPV2OverrideConfig(config map[string]interface{}, raw cty.Value) map[string]interface{} {
 	overrides := raw.GetAttr("config").Index(cty.NumberIntVal(0)).GetAttr("event_overrides")
+	rawCount := 0
+	if overrides.IsKnown() && !overrides.IsNull() {
+		rawCount = overrides.LengthInt()
+	}
 	groups := config["event_overrides"].([]interface{})
 	result := make(map[string]interface{}, len(config))
 	for key, value := range config {
@@ -149,6 +153,10 @@ func HTTPV2OverrideConfig(config map[string]interface{}, raw cty.Value) map[stri
 	}
 	clean := make([]interface{}, len(groups))
 	for i, group := range groups {
+		if i >= rawCount {
+			clean[i] = group
+			continue
+		}
 		fields := make(map[string]interface{}, len(group.(map[string]interface{})))
 		rawGroup := overrides.Index(cty.NumberIntVal(int64(i)))
 		for key, value := range group.(map[string]interface{}) {
