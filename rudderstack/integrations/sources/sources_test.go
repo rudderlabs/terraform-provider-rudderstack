@@ -425,6 +425,38 @@ func TestAccSourceWebhook(t *testing.T) {
 	acc.AccAssertSource(t, "webhook", emptyTestConfigs)
 }
 
+func TestAccSourceWebhookConfig(t *testing.T) {
+	acc.AccAssertSource(t, "webhook", []configs.TestConfig{{
+		TerraformCreate: `
+			config {
+				put_request_details_in_context = true
+				user_id_path                   = "data.user.id"
+			}
+		`,
+		APICreate: `{"putRequestDetailsInContext": true, "userIdPath": "data.user.id"}`,
+		TerraformUpdate: `
+			config {
+				user_id_path = "user_id"
+			}
+		`,
+		APIUpdate: `{"putRequestDetailsInContext": false, "userIdPath": "user_id"}`,
+	}})
+}
+
+func TestAccSourceWebhookConfigRemoved(t *testing.T) {
+	// The config block is computed, so removing it keeps the stored config.
+	acc.AccAssertSource(t, "webhook", []configs.TestConfig{{
+		TerraformCreate: `
+			config {
+				user_id_path = "user_id"
+			}
+		`,
+		APICreate:       `{"userIdPath": "user_id"}`,
+		TerraformUpdate: "",
+		APIUpdate:       `{"userIdPath": "user_id"}`,
+	}})
+}
+
 func TestAccSourceWebhookShopify(t *testing.T) {
 	acc.AccAssertSource(t, "webhook_shopify", emptyTestConfigs)
 }
