@@ -96,7 +96,6 @@ func AssertSource(t *testing.T, source string, testConfigs []configs.TestConfig)
 		Type:                 cm.APIType,
 		Name:                 "example",
 		IsEnabled:            true,
-		Config:               json.RawMessage("{}"), // config-less sources must send an object, not null
 		GeoEnrichmentEnabled: createGeo,
 		Transient:            createTransientAPI,
 	}).Return(&client.Source{
@@ -118,7 +117,6 @@ func AssertSource(t *testing.T, source string, testConfigs []configs.TestConfig)
 		Type:                 cm.APIType,
 		Name:                 updateName,
 		IsEnabled:            true,
-		Config:               json.RawMessage("{}"), // config-less sources must send an object, not null
 		GeoEnrichmentEnabled: updateGeo,
 		Transient:            updateTransientAPI,
 	}).Return(&client.Source{

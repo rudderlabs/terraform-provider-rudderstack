@@ -205,11 +205,6 @@ func populateSourceFromState(cm configs.ConfigMeta, source *client.Source, d *sc
 		}
 		source.Config = json.RawMessage(apiConfig)
 	}
-	if source.Config == nil {
-		// SkipConfig sources have no config attribute; a nil config is sent as null,
-		// which definitions with a config schema (e.g. webhook) reject as "must be object".
-		source.Config = json.RawMessage("{}")
-	}
 	if cm.SettingsSchema != nil {
 		if s, _ := d.Get("settings").([]interface{}); len(s) > 0 {
 			state, err := json.Marshal(s[0])
