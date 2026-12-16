@@ -86,3 +86,9 @@
 
 - Google Ads keeps `use_native_sdk` unchanged and adds `connection_mode.web` as an independent Optional field constrained to `device`; map it with `c.Simple("connectionMode.web", "connection_mode.0.web", c.SkipZeroValue)`.
 - Do not infer the upstream UI's device-mode default in Terraform with `Default`, `Computed`, or `SimpleWithDefault`. Omitting `connection_mode` must leave `connectionMode` absent from the API payload, matching Spotify Pixel and the provider-wide connection-mode convention.
+
+## SDK-7364 — Script integrity and Google Ads URL validation
+
+- Google Ads `sdk_base_url` follows the upstream `googleads` `sdkBaseUrl` URL/dynamic/empty alternatives with an anchored RE2-compatible pattern and a separate 500-character limit. Do not copy GA4's loose unanchored URL pattern or ngrok exclusion; the upstream lookahead for length cannot compile in Go's RE2.
+- GTM `server_url_integrity` and PostHog `endpoint_integrity` use optional single-item blocks with optional `web` strings, mapped to `serverUrlIntegrity.web` and `yourInstanceIntegrity.web` with `c.SkipZeroValue`. Absent or explicitly empty blocks do not send integrity values.
+- Share the dashboard's SRI rule across destination schemas via `rudderstack/integrations/destinations/script_integrity.go::scriptIntegrityPattern`, while applying `c.StringMatchesRegexp` on each leaf field for plan-time validation: allow empty or one to five `sha384-` hashes of 64 base64 characters separated by exactly one space.

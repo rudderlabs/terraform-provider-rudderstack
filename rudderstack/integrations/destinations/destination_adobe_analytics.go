@@ -17,7 +17,9 @@ func init() {
 		c.Simple("sslHeartbeat", "ssl_heartbeat"),
 		c.Simple("heartbeatTrackingServerUrl", "heartbeat_tracking_server_url", c.SkipZeroValue),
 		c.Simple("proxyNormalUrl", "proxy_normal_url", c.SkipZeroValue),
+		c.Simple("proxyNormalUrlIntegrity", "proxy_normal_url_integrity", c.SkipZeroValue),
 		c.Simple("proxyHeartbeatUrl", "proxy_heartbeat_url", c.SkipZeroValue),
+		c.Simple("proxyHeartbeatUrlIntegrity", "proxy_heartbeat_url_integrity", c.SkipZeroValue),
 		c.ArrayWithObjects("eventsToTypes", "events_to_types", map[string]interface{}{
 			"from": "from",
 			"to":   "to",
@@ -135,6 +137,12 @@ func init() {
 			Description:      "Enter your Adobe Analytics Javascript SDK URL",
 			ValidateDiagFunc: c.StringMatchesRegexp("(^\\{\\{.*\\|\\|(.*)\\}\\}$)|(^env[.].+)|^(.{0,100})$"),
 		},
+		"proxy_normal_url_integrity": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			Description:      "SHA-384 integrity hash(es) for the Adobe Analytics JavaScript SDK URL, separated by single spaces (up to five).",
+			ValidateDiagFunc: c.StringMatchesRegexp(scriptIntegrityPattern),
+		},
 		"proxy_heartbeat_url": {
 			Type:             schema.TypeString,
 			Optional:         true,
@@ -142,6 +150,12 @@ func init() {
 			ValidateDiagFunc: c.StringMatchesRegexp("(^\\{\\{.*\\|\\|(.*)\\}\\}$)|(^env[.].+)|^(.{0,100})$"),
 		},
 
+		"proxy_heartbeat_url_integrity": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			Description:      "SHA-384 integrity hash(es) for the Adobe Analytics Heartbeat SDK URL, separated by single spaces (up to five).",
+			ValidateDiagFunc: c.StringMatchesRegexp(scriptIntegrityPattern),
+		},
 		"events_to_types": {
 			Type:        schema.TypeList,
 			Optional:    true,

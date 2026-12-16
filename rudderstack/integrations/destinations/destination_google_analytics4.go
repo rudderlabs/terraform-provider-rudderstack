@@ -20,6 +20,7 @@ func init() {
 		c.Simple("debugMode", "debug_mode"),
 		c.Simple("extendPageViewParams", "extend_page_view_params", c.SkipZeroValue),
 		c.Simple("sdkBaseUrl", "sdk_base_url", c.SkipZeroValue),
+		c.Simple("sdkBaseUrlIntegrity", "sdk_base_url_integrity", c.SkipZeroValue),
 		c.Simple("serverContainerUrl", "server_container_url", c.SkipZeroValue),
 		c.ArrayWithObjects("piiPropertiesToIgnore", "pii_properties_to_ignore", map[string]interface{}{
 			"piiProperty": "pii_property",
@@ -78,6 +79,12 @@ func init() {
 			Optional:         true,
 			Description:      "Enter your GA4 Custom Domain URL. By default, it is https://www.googletagmanager.com.",
 			ValidateDiagFunc: c.ValidateAll(c.StringMatchesRegexp(ga4URLPattern), c.StringNotMatchesRegexp(ga4NgrokPattern)),
+		},
+		"sdk_base_url_integrity": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			Description:      "SHA-384 integrity hash(es) for the custom GA4 SDK script URL, separated by single spaces (up to five).",
+			ValidateDiagFunc: c.StringMatchesRegexp(scriptIntegrityPattern),
 		},
 		"server_container_url": {
 			Type:             schema.TypeString,

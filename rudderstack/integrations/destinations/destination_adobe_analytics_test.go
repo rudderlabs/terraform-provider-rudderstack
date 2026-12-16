@@ -26,6 +26,10 @@ var adobeAnalyticsTestConfigs = []c.TestConfig{
 			}`,
 		TerraformUpdate: `
 				report_suite_ids = "id003, id004"
+					proxy_normal_url = "https://example.com/adobe.js"
+					proxy_normal_url_integrity = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+					proxy_heartbeat_url = "https://example.com/heartbeat.js"
+					proxy_heartbeat_url_integrity = "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
 				events_to_types = [{
 					from = "video start"
 					to = "heartbeatPlaybackStarted"
@@ -169,6 +173,10 @@ var adobeAnalyticsTestConfigs = []c.TestConfig{
 			  `,
 		APIUpdate: `{
 				"reportSuiteIds": "id003, id004",
+					"proxyNormalUrl": "https://example.com/adobe.js",
+					"proxyNormalUrlIntegrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+					"proxyHeartbeatUrl": "https://example.com/heartbeat.js",
+					"proxyHeartbeatUrlIntegrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
 				"sslHeartbeat": true,
 				"eventsToTypes": [
 				  {

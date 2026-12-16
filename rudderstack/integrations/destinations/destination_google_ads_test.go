@@ -26,6 +26,8 @@ var googleAdsTestConfigs = []c.TestConfig{
 				conversion_id = "AW-00000000"
 
 				default_page_conversion = "..."
+					sdk_base_url = "https://example.ngrok.io/gtag.js"
+					sdk_base_url_integrity = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 			
 				page_load_conversions = [
 					{
@@ -96,6 +98,8 @@ var googleAdsTestConfigs = []c.TestConfig{
 				  }
 				],
 				"defaultPageConversion": "...",
+					"sdkBaseUrl": "https://example.ngrok.io/gtag.js",
+					"sdkBaseUrlIntegrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
 				"dynamicRemarketing": {
 				  "web": true
 				},

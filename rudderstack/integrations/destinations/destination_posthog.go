@@ -26,6 +26,7 @@ func init() {
 
 	properties := []c.ConfigProperty{
 		c.Simple("yourInstance", "endpoint"),
+		webScriptIntegrity("yourInstanceIntegrity", "endpoint_integrity"),
 		c.Simple("teamApiKey", "api_key"),
 		c.Simple("useV2Group", "use_v2_group"),
 		c.Simple("connectionMode.web", "connection_mode.0.web", c.SkipZeroValue),
@@ -70,6 +71,21 @@ func init() {
 			Type:        schema.TypeString,
 			Required:    true,
 			Description: "The endpoint of your PostHog service.",
+		},
+		"endpoint_integrity": {
+			Type:        schema.TypeList,
+			MaxItems:    1,
+			Optional:    true,
+			Description: "SHA-384 integrity hash(es) for the PostHog instance script, separated by single spaces (up to five).",
+			Elem: &schema.Resource{
+				Schema: map[string]*schema.Schema{
+					"web": {
+						Type:             schema.TypeString,
+						Optional:         true,
+						ValidateDiagFunc: c.StringMatchesRegexp(scriptIntegrityPattern),
+					},
+				},
+			},
 		},
 		"api_key": {
 			Type:             schema.TypeString,

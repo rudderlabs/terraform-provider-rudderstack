@@ -30,6 +30,7 @@ var googleAnalytics4TestConfigs = []c.TestConfig{
 
 				debug_mode              = true
 				sdk_base_url            = "https://www.example.com"
+					sdk_base_url_integrity  = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 				server_container_url    = "https://analytics.example.com"
 
 				pii_properties_to_ignore = [
@@ -136,6 +137,7 @@ var googleAnalytics4TestConfigs = []c.TestConfig{
 				"firebaseAppId": "...",
 				"debugMode": true,
 				"sdkBaseUrl": "https://www.example.com",
+					"sdkBaseUrlIntegrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
 				"serverContainerUrl": "https://analytics.example.com",
 				"piiPropertiesToIgnore": [
 					{"piiProperty": "email"},

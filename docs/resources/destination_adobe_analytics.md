@@ -23,7 +23,9 @@ resource "rudderstack_destination_adobe_analytics" "example" {
     # ssl_heartbeat = true
     # heartbeat_tracking_server_url= "http://heartbeaturl.com"
     # proxy_normal_url = "http://normalproxy.com"
+    # proxy_normal_url_integrity = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
     # proxy_heartbeat_url = "http://heartbeatproxy.com"
+    # proxy_heartbeat_url_integrity = "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
     # marketing_cloud_org_id = "test_234"
     # drop_visitor_id = false
     # timestamp_optional_reporting = true
@@ -245,7 +247,9 @@ Optional:
 - `product_merch_properties` (List of String) Currency/Incremental properties to add to merchandise events at product level
 - `props_delimiter` (List of Object) You can map your Rudder property with delimiters for Adobe custom properties (see [below for nested schema](#nestedatt--config--props_delimiter))
 - `proxy_heartbeat_url` (String) Enter your Adobe Analytics Hearbeat SDK URL
+- `proxy_heartbeat_url_integrity` (String) SHA-384 integrity hash(es) for the Adobe Analytics Heartbeat SDK URL, separated by single spaces (up to five).
 - `proxy_normal_url` (String) Enter your Adobe Analytics Javascript SDK URL
+- `proxy_normal_url_integrity` (String) SHA-384 integrity hash(es) for the Adobe Analytics JavaScript SDK URL, separated by single spaces (up to five).
 - `rudder_events_to_adobe_events` (List of Object) You can map Rudder Events to Adobe Custom Events. (see [below for nested schema](#nestedatt--config--rudder_events_to_adobe_events))
 - `ssl_heartbeat` (Boolean) Check for Heartbeat calls to be made over https
 - `timestamp_option` (String) Enter your Timestamp Option.

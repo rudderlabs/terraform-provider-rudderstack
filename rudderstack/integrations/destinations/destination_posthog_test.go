@@ -28,6 +28,9 @@ var posthogTestConfigs = []c.TestConfig{
 			}`,
 		TerraformUpdate: `
 				endpoint = "https://app.posthog.com"
+				endpoint_integrity {
+					web = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+				}
 				api_key = "api_key"
 				use_v2_group = true
 				connection_mode {
@@ -74,6 +77,7 @@ var posthogTestConfigs = []c.TestConfig{
 			`,
 		APIUpdate: `{
 				"yourInstance": "https://app.posthog.com",
+				"yourInstanceIntegrity": {"web": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
 				"teamApiKey": "api_key",
 				"useV2Group": true,
 				"connectionMode": {

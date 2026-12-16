@@ -20,6 +20,9 @@ var googleTagManagerTestConfigs = []c.TestConfig{
 				container_id = "GTM-000000"
 
 				server_url = "https://example.com"
+					server_url_integrity {
+						web = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+					}
 			
 				use_native_sdk {
 					web = true
@@ -52,6 +55,7 @@ var googleTagManagerTestConfigs = []c.TestConfig{
 		APIUpdate: `{
 				"containerID": "GTM-000000",
 				"serverUrl": "https://example.com",
+					"serverUrlIntegrity": {"web": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
 				"blacklistedEvents": [
 				  {
 					"eventName": "one"

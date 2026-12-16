@@ -20,6 +20,9 @@ resource "rudderstack_destination_google_tag_manager" "example" {
     container_id = "GTM-000000"
 
     server_url = "https://example.com"
+    # server_url_integrity {
+    #   web = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    # }
 
     use_native_sdk {
       web = true
@@ -91,6 +94,7 @@ Optional:
 - `consent_management` (Block List, Max: 1) Allows you to specify consent configuration data for multiple providers for each source type. (see [below for nested schema](#nestedblock--config--consent_management))
 - `event_filtering` (Block List, Max: 1) With this option, you can determine which events are blocked or allowed to flow through to GTM. (see [below for nested schema](#nestedblock--config--event_filtering))
 - `server_url` (String) Specify Tag Manager server container URL.
+- `server_url_integrity` (Block List, Max: 1) SHA-384 integrity hash(es) for the GTM server URL script, separated by single spaces (up to five). (see [below for nested schema](#nestedblock--config--server_url_integrity))
 - `use_native_sdk` (Block List, Max: 1) Enable this setting to send the events via the device mode. (see [below for nested schema](#nestedblock--config--use_native_sdk))
 
 <a id="nestedblock--config--consent_management"></a>
@@ -118,6 +122,14 @@ Optional:
 
 - `blacklist` (List of String) Enter the event names to be denylisted.
 - `whitelist` (List of String) Enter the event names to be allowlisted.
+
+
+<a id="nestedblock--config--server_url_integrity"></a>
+### Nested Schema for `config.server_url_integrity`
+
+Optional:
+
+- `web` (String)
 
 
 <a id="nestedblock--config--use_native_sdk"></a>

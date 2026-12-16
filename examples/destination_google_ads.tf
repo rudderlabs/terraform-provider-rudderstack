@@ -5,6 +5,8 @@ resource "rudderstack_destination_google_ads" "example" {
     conversion_id = "AW-00000000"
 
     # default_page_conversion = "..."
+    # sdk_base_url = "https://example.com/gtag.js"
+    # sdk_base_url_integrity = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 
     # page_load_conversions = [
     #   {
