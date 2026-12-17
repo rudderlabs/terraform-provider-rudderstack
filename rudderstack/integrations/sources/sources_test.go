@@ -3,6 +3,8 @@ package sources_test
 import (
 	"testing"
 
+	"github.com/hashicorp/go-cty/cty"
+
 	acc "github.com/rudderlabs/terraform-provider-rudderstack/internal/testutil/acc"
 	cmt "github.com/rudderlabs/terraform-provider-rudderstack/internal/testutil/cm"
 	"github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
@@ -112,6 +114,52 @@ func TestSourceResourceRuby(t *testing.T) {
 
 func TestSourceResourceWebhook(t *testing.T) {
 	cmt.AssertSource(t, "webhook", []configs.TestConfig{configs.EmptyTestConfig})
+}
+
+func TestSourceResourceWebhookConfig(t *testing.T) {
+	cmt.AssertSource(t, "webhook", []configs.TestConfig{{
+		TerraformCreate: `
+			config {
+				put_request_details_in_context = true
+				user_id_path                   = "data.user.id"
+			}
+		`,
+		APICreate: `{"putRequestDetailsInContext": true, "userIdPath": "data.user.id"}`,
+		TerraformUpdate: `
+			config {
+				user_id_path = "user_id"
+			}
+		`,
+		APIUpdate: `{"putRequestDetailsInContext": false, "userIdPath": "user_id"}`,
+	}})
+}
+
+func TestSourceResourceWebhookConfigRemoved(t *testing.T) {
+	// The config block is computed, so removing it keeps the stored config.
+	cmt.AssertSource(t, "webhook", []configs.TestConfig{{
+		TerraformCreate: `
+			config {
+				user_id_path = "user_id"
+			}
+		`,
+		APICreate:       `{"putRequestDetailsInContext": false, "userIdPath": "user_id"}`,
+		TerraformUpdate: "",
+		APIUpdate:       `{"putRequestDetailsInContext": false, "userIdPath": "user_id"}`,
+	}})
+}
+
+func TestSourceWebhookUserIDPathValidation(t *testing.T) {
+	validate := configs.Sources.Entries()["webhook"].ConfigSchema["user_id_path"].ValidateDiagFunc
+	for _, path := range []string{"", "user_id", "data.user.id", "a.b.c.d.e.f.g.h.i.j"} {
+		if diags := validate(path, cty.Path{}); diags.HasError() {
+			t.Errorf("expected %q to be valid, got %v", path, diags)
+		}
+	}
+	for _, path := range []string{"a[0].x", "items.0.id", ".x", "x.", "a..b", "a.b.c.d.e.f.g.h.i.j.k"} {
+		if diags := validate(path, cty.Path{}); !diags.HasError() {
+			t.Errorf("expected %q to be rejected", path)
+		}
+	}
 }
 
 func TestSourceResourceWebhookShopify(t *testing.T) {
@@ -375,6 +423,38 @@ func TestAccSourceRuby(t *testing.T) {
 
 func TestAccSourceWebhook(t *testing.T) {
 	acc.AccAssertSource(t, "webhook", emptyTestConfigs)
+}
+
+func TestAccSourceWebhookConfig(t *testing.T) {
+	acc.AccAssertSource(t, "webhook", []configs.TestConfig{{
+		TerraformCreate: `
+			config {
+				put_request_details_in_context = true
+				user_id_path                   = "data.user.id"
+			}
+		`,
+		APICreate: `{"putRequestDetailsInContext": true, "userIdPath": "data.user.id"}`,
+		TerraformUpdate: `
+			config {
+				user_id_path = "user_id"
+			}
+		`,
+		APIUpdate: `{"putRequestDetailsInContext": false, "userIdPath": "user_id"}`,
+	}})
+}
+
+func TestAccSourceWebhookConfigRemoved(t *testing.T) {
+	// The config block is computed, so removing it keeps the stored config.
+	acc.AccAssertSource(t, "webhook", []configs.TestConfig{{
+		TerraformCreate: `
+			config {
+				user_id_path = "user_id"
+			}
+		`,
+		APICreate:       `{"putRequestDetailsInContext": false, "userIdPath": "user_id"}`,
+		TerraformUpdate: "",
+		APIUpdate:       `{"putRequestDetailsInContext": false, "userIdPath": "user_id"}`,
+	}})
 }
 
 func TestAccSourceWebhookShopify(t *testing.T) {

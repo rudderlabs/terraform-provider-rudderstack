@@ -18,7 +18,7 @@ func init() {
 		c.Simple("measurementId", "measurement_id", c.SkipZeroValue),
 		c.Simple("firebaseAppId", "firebase_app_id", c.SkipZeroValue),
 		c.Simple("debugMode", "debug_mode"),
-		c.Simple("extendPageViewParams", "extend_page_view_params", c.SkipZeroValue),
+		c.Simple("extendPageViewParams.web", "extend_page_view_params"),
 		c.Simple("sdkBaseUrl", "sdk_base_url", c.SkipZeroValue),
 		clearableStringProperty("sdkBaseUrlIntegrity", "sdk_base_url_integrity"),
 		c.Simple("serverContainerUrl", "server_container_url", c.SkipZeroValue),

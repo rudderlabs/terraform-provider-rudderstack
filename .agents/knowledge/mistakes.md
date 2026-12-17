@@ -34,3 +34,8 @@
 ## SDK-7364 — Gosec false positive in integrity tests
 
 - In `rudderstack/integrations/destinations/script_integrity_test.go`, naming a variable `apiKey` for the `serverUrlIntegrity` config property triggered golangci-lint gosec G101 (potential hardcoded credentials), although the property is not a secret. Use `configField` or a similarly neutral variable name while preserving the exact config key in mapping assertions.
+
+## INT-7840 — HTTP v2 generator and live CRUD
+
+- Don't change `cmd/generatetf` sensitive-field policy inside a destination change. `generateBlock` emits `Sensitive` fields exactly as `main` does. Skipping them drops required secrets (e.g. `postgres.password`, `bigquery.credentials`) and produces invalid HCL for every destination, so a generator-wide fix, such as emitting a variable placeholder, belongs in its own change.
+- HTTP v2 live CRUD acceptance failed on an authenticated update using a placeholder `rudder_account_id`: the API returned 400 because no such account existed in the workspace. Keep live create/update fixtures unauthenticated unless a real linked account is available; cover authenticated account-ID serialization with mock/unit tests instead.

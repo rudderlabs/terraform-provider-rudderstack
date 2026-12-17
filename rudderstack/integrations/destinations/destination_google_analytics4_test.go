@@ -1,10 +1,18 @@
 package destinations_test
 
 import (
+	"context"
+	"encoding/json"
 	"testing"
+
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/rudderlabs/rudder-iac/api/client"
 
 	acc "github.com/rudderlabs/terraform-provider-rudderstack/internal/testutil/acc"
 	cmt "github.com/rudderlabs/terraform-provider-rudderstack/internal/testutil/cm"
+	"github.com/rudderlabs/terraform-provider-rudderstack/rudderstack"
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
 )
 
@@ -20,7 +28,8 @@ var googleAnalytics4TestConfigs = []c.TestConfig{
 				"typesOfClient": "gtag",
 				"measurementId": "G-000000",
 				"debugMode": false,
-				"sdkBaseUrlIntegrity": ""
+				"sdkBaseUrlIntegrity": "",
+				"extendPageViewParams": {"web": false}
 			}`,
 		TerraformUpdate: `
 				api_secret = "..."
@@ -30,8 +39,9 @@ var googleAnalytics4TestConfigs = []c.TestConfig{
 				firebase_app_id = "..."
 
 				debug_mode              = true
+				extend_page_view_params = true
 				sdk_base_url            = "https://www.example.com"
-					sdk_base_url_integrity  = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+				sdk_base_url_integrity  = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 				server_container_url    = "https://analytics.example.com"
 
 				pii_properties_to_ignore = [
@@ -137,8 +147,9 @@ var googleAnalytics4TestConfigs = []c.TestConfig{
 				"measurementId": "G-000000",
 				"firebaseAppId": "...",
 				"debugMode": true,
+				"extendPageViewParams": {"web": true},
 				"sdkBaseUrl": "https://www.example.com",
-					"sdkBaseUrlIntegrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+				"sdkBaseUrlIntegrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
 				"serverContainerUrl": "https://analytics.example.com",
 				"piiPropertiesToIgnore": [
 					{"piiProperty": "email"},
@@ -405,4 +416,68 @@ func TestAccDestinationGoogleAnalytics4ScriptIntegrityRemoval(t *testing.T) {
 	const hash = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 	base := "api_secret = \"...\"\nclient_type = \"gtag\"\nmeasurement_id = \"G-000000\""
 	acc.AccAssertDestinationIntegrityRemoval(t, "google_analytics4", base+"\n"+"sdk_base_url_integrity = \""+hash+"\"", base, `{"sdkBaseUrlIntegrity":""}`)
+}
+
+// ga4StoredConfig returns the stored config on every read, like the API after a dashboard save.
+type ga4StoredConfig struct{ config map[string]any }
+
+func (f *ga4StoredConfig) destination() *client.Destination {
+	b, _ := json.Marshal(f.config)
+	return &client.Destination{ID: "some-id", Type: "GA4", Version: 1, Name: "example", IsEnabled: true, Config: b}
+}
+
+func (f *ga4StoredConfig) Create(_ context.Context, d *client.Destination) (*client.Destination, error) {
+	f.config = map[string]any{}
+	_ = json.Unmarshal(d.Config, &f.config)
+	return f.destination(), nil
+}
+
+func (f *ga4StoredConfig) Get(context.Context, string) (*client.Destination, error) {
+	return f.destination(), nil
+}
+
+func (f *ga4StoredConfig) Update(_ context.Context, d *client.Destination) (*client.Destination, error) {
+	return f.Create(context.Background(), d)
+}
+
+func (f *ga4StoredConfig) Delete(context.Context, string) error { return nil }
+
+// The dashboard stores extendPageViewParams per platform. Reading what it saves must not fail the plan.
+func TestDestinationGoogleAnalytics4ExtendPageViewParamsFromDashboard(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		stored any
+		config string
+	}{
+		{"checkbox never touched", map[string]any{}, ""},
+		{"checkbox off", map[string]any{"web": false}, ""},
+		{"checkbox on", map[string]any{"web": true}, "extend_page_view_params = true"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			api := &ga4StoredConfig{}
+			hcl := `
+resource "rudderstack_destination_google_analytics4" "example" {
+  name = "example"
+  config {
+    api_secret     = "..."
+    client_type    = "gtag"
+    measurement_id = "G-000000"
+    ` + tc.config + `
+  }
+}`
+			resource.UnitTest(t, resource.TestCase{
+				ProviderFactories: map[string]func() (*schema.Provider, error){
+					"rudderstack": func() (*schema.Provider, error) {
+						return rudderstack.NewWithConfigureClientFunc(func(context.Context, *schema.ResourceData) (*rudderstack.Client, diag.Diagnostics) {
+							return &rudderstack.Client{Destinations: api}, nil
+						}), nil
+					},
+				},
+				Steps: []resource.TestStep{
+					{Config: hcl},
+					{PreConfig: func() { api.config["extendPageViewParams"] = tc.stored }, Config: hcl, PlanOnly: true},
+				},
+			})
+		})
+	}
 }
