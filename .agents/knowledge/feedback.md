@@ -39,3 +39,4 @@
 ## SDK-7364 — Script integrity removal coverage
 
 - For all six script-integrity keys, reviewer-requested unit and live CRUD coverage must exercise set → remove → empty stored API value → empty subsequent Terraform plan. A create/read round-trip alone cannot catch stale hashes retained by merge-update semantics.
+- Put live removal acceptance entry points in each `destination_<name>_test.go` so the E2E workflow discovers them by destination-specific test file; coverage only in `script_integrity_test.go` is not sufficient.
