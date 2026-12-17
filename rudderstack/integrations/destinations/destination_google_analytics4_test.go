@@ -28,6 +28,7 @@ var googleAnalytics4TestConfigs = []c.TestConfig{
 				"typesOfClient": "gtag",
 				"measurementId": "G-000000",
 				"debugMode": false,
+				"sdkBaseUrlIntegrity": "",
 				"extendPageViewParams": {"web": false}
 			}`,
 		TerraformUpdate: `
@@ -40,6 +41,7 @@ var googleAnalytics4TestConfigs = []c.TestConfig{
 				debug_mode              = true
 				extend_page_view_params = true
 				sdk_base_url            = "https://www.example.com"
+				sdk_base_url_integrity  = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 				server_container_url    = "https://analytics.example.com"
 
 				pii_properties_to_ignore = [
@@ -147,6 +149,7 @@ var googleAnalytics4TestConfigs = []c.TestConfig{
 				"debugMode": true,
 				"extendPageViewParams": {"web": true},
 				"sdkBaseUrl": "https://www.example.com",
+				"sdkBaseUrlIntegrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
 				"serverContainerUrl": "https://analytics.example.com",
 				"piiPropertiesToIgnore": [
 					{"piiProperty": "email"},
@@ -407,6 +410,12 @@ func TestDestinationResourceGoogleAnalytics4(t *testing.T) {
 
 func TestAccDestinationGoogleAnalytics4(t *testing.T) {
 	acc.AccAssertDestination(t, "google_analytics4", googleAnalytics4TestConfigs)
+}
+
+func TestAccDestinationGoogleAnalytics4ScriptIntegrityRemoval(t *testing.T) {
+	const hash = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	base := "api_secret = \"...\"\nclient_type = \"gtag\"\nmeasurement_id = \"G-000000\""
+	acc.AccAssertDestinationIntegrityRemoval(t, "google_analytics4", base+"\n"+"sdk_base_url_integrity = \""+hash+"\"", base, `{"sdkBaseUrlIntegrity":""}`)
 }
 
 // ga4StoredConfig returns the stored config on every read, like the API after a dashboard save.

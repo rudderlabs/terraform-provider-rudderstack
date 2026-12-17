@@ -24,10 +24,14 @@ var posthogTestConfigs = []c.TestConfig{
 				"useV2Group": true,
 				"connectionMode": {
 					"iosSwift": "cloud"
-				}
+				},
+				"yourInstanceIntegrity": {"web": ""}
 			}`,
 		TerraformUpdate: `
 				endpoint = "https://app.posthog.com"
+				endpoint_integrity {
+					web = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+				}
 				api_key = "api_key"
 				use_v2_group = true
 				connection_mode {
@@ -74,6 +78,7 @@ var posthogTestConfigs = []c.TestConfig{
 			`,
 		APIUpdate: `{
 				"yourInstance": "https://app.posthog.com",
+				"yourInstanceIntegrity": {"web": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
 				"teamApiKey": "api_key",
 				"useV2Group": true,
 				"connectionMode": {
@@ -135,4 +140,12 @@ func TestDestinationResourcePosthog(t *testing.T) {
 
 func TestAccDestinationPosthog(t *testing.T) {
 	acc.AccAssertDestination(t, "posthog", posthogTestConfigs)
+}
+
+func TestAccDestinationPosthogScriptIntegrityRemoval(t *testing.T) {
+	const hash = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	// Reuse the drift-free create config: a web/device-only config makes the API
+	// populate unrelated web defaults that cause a post-apply diff.
+	base := posthogTestConfigs[0].TerraformCreate
+	acc.AccAssertDestinationIntegrityRemoval(t, "posthog", base+"\n"+"endpoint_integrity { web = \""+hash+"\" }", base, `{"yourInstanceIntegrity":{"web":""}}`)
 }

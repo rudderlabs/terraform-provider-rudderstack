@@ -430,4 +430,3 @@ func TestResourceDestinationRead_RejectsOtherDefinitionVersion(t *testing.T) {
 		})
 	}
 }
-

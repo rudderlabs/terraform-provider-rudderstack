@@ -14,12 +14,16 @@ var googleTagManagerTestConfigs = []c.TestConfig{
 				container_id = "GTM-000000"
 			`,
 		APICreate: `{
-				"containerID": "GTM-000000"
+				"containerID": "GTM-000000",
+				"serverUrlIntegrity": {"web": ""}
 			}`,
 		TerraformUpdate: `
 				container_id = "GTM-000000"
 
 				server_url = "https://example.com"
+					server_url_integrity {
+						web = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+					}
 			
 				use_native_sdk {
 					web = true
@@ -52,6 +56,7 @@ var googleTagManagerTestConfigs = []c.TestConfig{
 		APIUpdate: `{
 				"containerID": "GTM-000000",
 				"serverUrl": "https://example.com",
+					"serverUrlIntegrity": {"web": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
 				"blacklistedEvents": [
 				  {
 					"eventName": "one"
@@ -126,4 +131,10 @@ func TestDestinationResourceGoogleTagManager(t *testing.T) {
 
 func TestAccDestinationGoogleTagManager(t *testing.T) {
 	acc.AccAssertDestination(t, "google_tag_manager", googleTagManagerTestConfigs)
+}
+
+func TestAccDestinationGoogleTagManagerScriptIntegrityRemoval(t *testing.T) {
+	const hash = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	base := "container_id = \"GTM-000000\""
+	acc.AccAssertDestinationIntegrityRemoval(t, "google_tag_manager", base+"\n"+"server_url_integrity { web = \""+hash+"\" }", base, `{"serverUrlIntegrity":{"web":""}}`)
 }

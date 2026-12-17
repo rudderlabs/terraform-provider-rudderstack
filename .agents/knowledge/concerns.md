@@ -77,6 +77,10 @@
 - Singular `src/configurations/destinations/singular/db-config.json` currently omits `connectionMode` from `destConfig.web`, even though `supportedConnectionModes.web = ["cloud"]` and `schema.json` allows `connectionMode.web`; the Terraform provider includes `connection_mode.web` and this runtime no-op gap is tracked separately in `rudder-integrations-config`.
 - Singular `match_id.unity` is deliberately sent in the nested API-validated shape (`match_id: { unity: ... }`); backend `getDestinationConfigForSource` later flattens `match_id[sourceType]` to the transformer's flat `Config.match_id` runtime value.
 
+## SDK-7364 — Unrelated Google Sheets docs formatting
+
+- `make docs` can reformat the embedded example in `docs/resources/destination_google_sheets.md` even when its schema and example have not changed; for focused destination updates, discard this whitespace-only diff and retain only in-scope resource docs.
+
 ## INT-7840 — HTTP v2 override block normalization
 
 - Writes keep the difference between an explicitly empty override `query_params`/`path_params` ("clear inherited") and an omitted one ("inherit"), because `HTTPV2OverrideConfig` reads the raw config. Plans do not: SDKv2 diffs lists by element count and has no null, so `[]` and omitted both count as 0 and switching between them plans no change. The switch only reaches the API when another field changes in the same apply. Fixing it needs a different Terraform representation (e.g. an explicit `clear_*` flag) or the plugin framework.

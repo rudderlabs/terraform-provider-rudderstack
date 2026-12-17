@@ -17,6 +17,9 @@ resource "rudderstack_destination_posthog" "example" {
   name = "example-posthog"
   config {
     endpoint = "https://app.posthog.com" # Your PostHog instance URL
+    # endpoint_integrity {
+    #   web = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    # }
     api_key = "..."
     use_v2_group = true
     connection_mode {
@@ -95,6 +98,7 @@ Optional:
 - `consent_management` (Block List, Max: 1) Allows you to specify consent configuration data for multiple providers for each source type. (see [below for nested schema](#nestedblock--config--consent_management))
 - `disable_session_recording` (Block List, Max: 1) Use this setting to disable session recording. (see [below for nested schema](#nestedblock--config--disable_session_recording))
 - `enable_local_storage_persistence` (Block List, Max: 1) Use this setting to enable local storage persistence. (see [below for nested schema](#nestedblock--config--enable_local_storage_persistence))
+- `endpoint_integrity` (Block List, Max: 1) SHA-384 integrity hash(es) for the PostHog instance script, separated by single spaces (up to five). Leaving this field unset removes a hash previously set in the dashboard. (see [below for nested schema](#nestedblock--config--endpoint_integrity))
 - `event_filtering` (Block List, Max: 1) This option allows you filter the events you want to send to PostHog. (see [below for nested schema](#nestedblock--config--event_filtering))
 - `person_profiles` (Block List, Max: 1) Use this setting to enable person profiles. (see [below for nested schema](#nestedblock--config--person_profiles))
 - `property_blacklist` (List of Object) Use this setting to enable property blacklist. (see [below for nested schema](#nestedatt--config--property_blacklist))
@@ -302,6 +306,14 @@ Optional:
 Optional:
 
 - `web` (Boolean)
+
+
+<a id="nestedblock--config--endpoint_integrity"></a>
+### Nested Schema for `config.endpoint_integrity`
+
+Optional:
+
+- `web` (String)
 
 
 <a id="nestedblock--config--event_filtering"></a>

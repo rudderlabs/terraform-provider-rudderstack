@@ -87,6 +87,13 @@
 - Google Ads keeps `use_native_sdk` unchanged and adds `connection_mode.web` as an independent Optional field constrained to `device`; map it with `c.Simple("connectionMode.web", "connection_mode.0.web", c.SkipZeroValue)`.
 - Do not infer the upstream UI's device-mode default in Terraform with `Default`, `Computed`, or `SimpleWithDefault`. Omitting `connection_mode` must leave `connectionMode` absent from the API payload, matching Spotify Pixel and the provider-wide connection-mode convention.
 
+## SDK-7364 — Script integrity and Google Ads URL validation
+
+- Google Ads `sdk_base_url` follows the upstream `googleads` `sdkBaseUrl` URL/dynamic/empty alternatives with an anchored RE2-compatible pattern and a separate 500-character limit. Do not copy GA4's loose unanchored URL pattern or ngrok exclusion; the upstream lookahead for length cannot compile in Go's RE2.
+- The six integrity keys and Google Ads `sdk_base_url` use `clearableStringProperty` rather than `c.Simple(..., c.SkipZeroValue)`: merge-update API calls require explicit `""` for unset/removed values (GTM `serverUrlIntegrity` and PostHog `yourInstanceIntegrity` use `{ "web": "" }`). Ignore empty API values on read so Terraform treats them as unset; nonempty values still round-trip. GTM/PostHog suppress the absent-versus-empty web block diff only when neither side contains a hash, preserving actual changes.
+- Share the dashboard's SRI rule across destination schemas via `rudderstack/integrations/destinations/script_integrity.go::validateScriptIntegrity`, passing each leaf's full Terraform field name (including `.web`) for plan-time, field-qualified diagnostics: allow empty or one to five distinct `sha384-` hashes of 64 base64 characters separated by exactly one space. Duplicates cause drift because the dashboard drops them on save.
+- Google Ads `sdk_base_url`'s 500-character limit follows the API's Unicode code-point count (Go runes), not UTF-16 code units. GA4's `sdk_base_url` example should be a base domain because GA4 appends `/gtag/js`.
+
 ## INT-7840 — HTTP v2 resource contract
 
 - Keep `http_v2` separate from the existing v1 `http` registry entry: HTTP v2 uses the current upstream v2 config schema, not a composition of the v1 metadata. Its API type is still `HTTP` but its definition version is 2; exclude legacy credential fields and use `rudder_account_id` when `authentication_enabled` is true. Reuse only v1's `api_url` validator.

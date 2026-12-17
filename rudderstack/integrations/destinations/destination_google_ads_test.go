@@ -20,12 +20,16 @@ var googleAdsTestConfigs = []c.TestConfig{
 		APICreate: `{
 				"conversionID": "AW-00000000",
 				"conversionLinker": true,
-				"sendPageView": true
+				"sendPageView": true,
+				"sdkBaseUrl": "",
+				"sdkBaseUrlIntegrity": ""
 			}`,
 		TerraformUpdate: `
 				conversion_id = "AW-00000000"
 
 				default_page_conversion = "..."
+					sdk_base_url = "https://example.ngrok.io/gtag.js"
+					sdk_base_url_integrity = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 			
 				page_load_conversions = [
 					{
@@ -96,6 +100,8 @@ var googleAdsTestConfigs = []c.TestConfig{
 				  }
 				],
 				"defaultPageConversion": "...",
+					"sdkBaseUrl": "https://example.ngrok.io/gtag.js",
+					"sdkBaseUrlIntegrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
 				"dynamicRemarketing": {
 				  "web": true
 				},
@@ -204,4 +210,10 @@ func TestDestinationResourceGoogleAdsConnectionModeValidation(t *testing.T) {
 
 func TestAccDestinationGoogleAds(t *testing.T) {
 	acc.AccAssertDestination(t, "google_ads", googleAdsTestConfigs)
+}
+
+func TestAccDestinationGoogleAdsScriptIntegrityRemoval(t *testing.T) {
+	const hash = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	base := "conversion_id = \"AW-00000000\""
+	acc.AccAssertDestinationIntegrityRemoval(t, "google_ads", base+"\n"+"sdk_base_url = \"https://example.ngrok.io/gtag.js\"\nsdk_base_url_integrity = \""+hash+"\"", base, `{"sdkBaseUrl":"","sdkBaseUrlIntegrity":""}`)
 }

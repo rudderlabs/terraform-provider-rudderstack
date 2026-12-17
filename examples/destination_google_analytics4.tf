@@ -5,6 +5,8 @@ resource "rudderstack_destination_google_analytics4" "example" {
     measurement_id = "..."
 
     # firebase_app_id = "..."
+    # sdk_base_url = "https://example.com"
+    # sdk_base_url_integrity = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 
     # api_secret = "..."
 
