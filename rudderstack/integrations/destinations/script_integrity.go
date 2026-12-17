@@ -10,10 +10,10 @@ import (
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
 )
 
-// scriptIntegrityProperty sends an empty string to clear a previously stored hash.
+// clearableStringProperty sends an empty string to clear a previously stored value.
 // API updates merge config, so omitting a removed key would leave its old value.
 // An empty API value is left out of Terraform state (including its web block).
-func scriptIntegrityProperty(apiKey, terraformKey string) c.ConfigProperty {
+func clearableStringProperty(apiKey, terraformKey string) c.ConfigProperty {
 	return c.ConfigProperty{
 		FromStateFunc: func(config, state string) (string, error) {
 			return sjson.Set(config, apiKey, gjson.Get(state, terraformKey).String())

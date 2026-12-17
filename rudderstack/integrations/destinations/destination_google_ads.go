@@ -16,8 +16,8 @@ func init() {
 
 	properties := []c.ConfigProperty{
 		c.Simple("conversionID", "conversion_id"),
-		scriptIntegrityProperty("sdkBaseUrl", "sdk_base_url"),
-		scriptIntegrityProperty("sdkBaseUrlIntegrity", "sdk_base_url_integrity"),
+		clearableStringProperty("sdkBaseUrl", "sdk_base_url"),
+		clearableStringProperty("sdkBaseUrlIntegrity", "sdk_base_url_integrity"),
 		c.ArrayWithObjects("pageLoadConversions", "page_load_conversions", map[string]interface{}{
 			"conversionLabel": "label",
 			"name":            "name",
@@ -53,7 +53,7 @@ func init() {
 		"sdk_base_url": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Custom Google Ads SDK script URL (up to 500 characters).",
+			Description: "Full Google Ads SDK script URL, including the https:// scheme (up to 500 characters). The SDK appends ?id=<conversion ID> and throws if the URL has no scheme, even though the API accepts bare domains.",
 			// The API's Unicode length lookahead counts code points and is not supported by Go's regexp engine.
 			// Keep its URL alternatives and length bound as independent validators.
 			ValidateDiagFunc: c.ValidateAll(

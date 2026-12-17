@@ -17,9 +17,9 @@ func init() {
 		c.Simple("sslHeartbeat", "ssl_heartbeat"),
 		c.Simple("heartbeatTrackingServerUrl", "heartbeat_tracking_server_url", c.SkipZeroValue),
 		c.Simple("proxyNormalUrl", "proxy_normal_url", c.SkipZeroValue),
-		scriptIntegrityProperty("proxyNormalUrlIntegrity", "proxy_normal_url_integrity"),
+		clearableStringProperty("proxyNormalUrlIntegrity", "proxy_normal_url_integrity"),
 		c.Simple("proxyHeartbeatUrl", "proxy_heartbeat_url", c.SkipZeroValue),
-		scriptIntegrityProperty("proxyHeartbeatUrlIntegrity", "proxy_heartbeat_url_integrity"),
+		clearableStringProperty("proxyHeartbeatUrlIntegrity", "proxy_heartbeat_url_integrity"),
 		c.ArrayWithObjects("eventsToTypes", "events_to_types", map[string]interface{}{
 			"from": "from",
 			"to":   "to",

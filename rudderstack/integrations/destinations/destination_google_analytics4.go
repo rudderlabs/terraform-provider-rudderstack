@@ -20,7 +20,7 @@ func init() {
 		c.Simple("debugMode", "debug_mode"),
 		c.Simple("extendPageViewParams", "extend_page_view_params", c.SkipZeroValue),
 		c.Simple("sdkBaseUrl", "sdk_base_url", c.SkipZeroValue),
-		scriptIntegrityProperty("sdkBaseUrlIntegrity", "sdk_base_url_integrity"),
+		clearableStringProperty("sdkBaseUrlIntegrity", "sdk_base_url_integrity"),
 		c.Simple("serverContainerUrl", "server_container_url", c.SkipZeroValue),
 		c.ArrayWithObjects("piiPropertiesToIgnore", "pii_properties_to_ignore", map[string]interface{}{
 			"piiProperty": "pii_property",
