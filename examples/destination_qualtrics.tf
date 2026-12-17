@@ -2,7 +2,7 @@ resource "rudderstack_destination_qualtrics" example{
   name = "my-qualtrics"
 
   config {
-    project_id = "p-id"
+    project_id = "ZN_abcDEF123456789"
     brand_id = "b-id"
     # enable_generic_page_title = true
     
