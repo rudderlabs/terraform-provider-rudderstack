@@ -1,6 +1,9 @@
 package destinations
 
 import (
+	"strings"
+
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
 
@@ -23,6 +26,19 @@ func scriptIntegrityProperty(apiKey, terraformKey string) c.ConfigProperty {
 			return sjson.Set(state, terraformKey, value.String())
 		},
 	}
+}
+
+// suppressEmptyScriptIntegrityBlock treats an explicitly empty web block as
+// equivalent to an absent block. The SDK cannot suppress a TypeList's count
+// difference with a leaf-level DiffSuppressFunc, so suppress it on the block
+// itself only when neither old nor new has a hash.
+func suppressEmptyScriptIntegrityBlock(key, oldValue, newValue string, d *schema.ResourceData) bool {
+	if oldValue != "0" || newValue != "1" || !strings.HasSuffix(key, ".#") {
+		return false
+	}
+	webKey := strings.TrimSuffix(key, ".#") + ".0.web"
+	oldWeb, newWeb := d.GetChange(webKey)
+	return oldWeb == "" && newWeb == ""
 }
 
 // scriptIntegrityPattern matches the dashboard's SRI format: zero to five

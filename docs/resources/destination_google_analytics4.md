@@ -20,7 +20,7 @@ resource "rudderstack_destination_google_analytics4" "example" {
     measurement_id = "..."
 
     # firebase_app_id = "..."
-    # sdk_base_url = "https://example.com/gtag.js"
+    # sdk_base_url = "https://example.com"
     # sdk_base_url_integrity = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 
     # api_secret = "..."
@@ -161,8 +161,8 @@ Optional:
 - `firebase_app_id` (String) Enter the Firebase App ID which is the identifier for Firebase app.
 - `override_client_and_session_ids` (Block List, Max: 1) Override the gtag client ID and session ID with RudderStack's to ensure attribution is properly unified across page and track events. (see [below for nested schema](#nestedblock--config--override_client_and_session_ids))
 - `pii_properties_to_ignore` (List of Object) Use this field to filter sensitive PII fields from your events before sending them to GA4. (see [below for nested schema](#nestedatt--config--pii_properties_to_ignore))
-- `sdk_base_url` (String) Enter your GA4 Custom Domain URL. By default, it is https://www.googletagmanager.com.
-- `sdk_base_url_integrity` (String) SHA-384 integrity hash(es) for the custom GA4 SDK script URL, separated by single spaces (up to five).
+- `sdk_base_url` (String) Enter the GA4 custom base domain URL (without /gtag/js, which GA4 appends). By default, it is https://www.googletagmanager.com.
+- `sdk_base_url_integrity` (String) SHA-384 integrity hash(es) for the custom GA4 SDK script URL, separated by single spaces (up to five). Leaving this field unset removes a hash previously set in the dashboard.
 - `server_container_url` (String) Enter your GA4 Server Side Container URL.
 - `use_native_sdk` (Block List, Max: 1) Enable this setting to send the events via the device mode. (see [below for nested schema](#nestedblock--config--use_native_sdk))
 

@@ -400,3 +400,9 @@ func TestDestinationResourceGoogleAnalytics4(t *testing.T) {
 func TestAccDestinationGoogleAnalytics4(t *testing.T) {
 	acc.AccAssertDestination(t, "google_analytics4", googleAnalytics4TestConfigs)
 }
+
+func TestAccDestinationGoogleAnalytics4ScriptIntegrityRemoval(t *testing.T) {
+	const hash = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	base := "api_secret = \"...\"\nclient_type = \"gtag\"\nmeasurement_id = \"G-000000\""
+	acc.AccAssertDestinationIntegrityRemoval(t, "google_analytics4", base+"\n"+"sdk_base_url_integrity = \""+hash+"\"", base, `{"sdkBaseUrlIntegrity":""}`)
+}

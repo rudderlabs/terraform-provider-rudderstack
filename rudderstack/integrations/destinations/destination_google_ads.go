@@ -1,7 +1,7 @@
 package destinations
 
 import (
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -16,7 +16,7 @@ func init() {
 
 	properties := []c.ConfigProperty{
 		c.Simple("conversionID", "conversion_id"),
-		c.Simple("sdkBaseUrl", "sdk_base_url", c.SkipZeroValue),
+		scriptIntegrityProperty("sdkBaseUrl", "sdk_base_url"),
 		scriptIntegrityProperty("sdkBaseUrlIntegrity", "sdk_base_url_integrity"),
 		c.ArrayWithObjects("pageLoadConversions", "page_load_conversions", map[string]interface{}{
 			"conversionLabel": "label",
@@ -54,7 +54,7 @@ func init() {
 			Type:        schema.TypeString,
 			Optional:    true,
 			Description: "Custom Google Ads SDK script URL (up to 500 characters).",
-			// The API's length lookahead counts UTF-16 code units and is not supported by Go's regexp engine.
+			// The API's Unicode length lookahead counts code points and is not supported by Go's regexp engine.
 			// Keep its URL alternatives and length bound as independent validators.
 			ValidateDiagFunc: c.ValidateAll(
 				c.StringMatchesRegexp(`^(?:\{\{.*\|\|(.*)\}\}|env[.].+|(?:http(s)?://)?[\w.-]+(?:\.[\w.-]+)+[\w\-._~:/?#[\]@!$&'()*+,;=.]*)?$`),
@@ -64,7 +64,7 @@ func init() {
 		"sdk_base_url_integrity": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "SHA-384 integrity hash(es) for the custom Google Ads SDK script URL, separated by single spaces (up to five).",
+			Description:      "SHA-384 integrity hash(es) for the custom Google Ads SDK script URL, separated by single spaces (up to five). Leaving this field unset removes a hash previously set in the dashboard.",
 			ValidateDiagFunc: c.StringMatchesRegexp(scriptIntegrityPattern),
 		},
 		"page_load_conversions": {
@@ -225,8 +225,8 @@ func validateGoogleAdsSDKBaseURLLength(value interface{}, path cty.Path) diag.Di
 	if !ok {
 		return diag.Diagnostics{{Severity: diag.Error, Summary: "Google Ads SDK base URL must be a string", AttributePath: path}}
 	}
-	if len(utf16.Encode([]rune(url))) > 500 {
-		return diag.Diagnostics{{Severity: diag.Error, Summary: "Google Ads SDK base URL must be at most 500 UTF-16 code units", AttributePath: path}}
+	if utf8.RuneCountInString(url) > 500 {
+		return diag.Diagnostics{{Severity: diag.Error, Summary: "Google Ads SDK base URL must be at most 500 Unicode code points", AttributePath: path}}
 	}
 	return nil
 }

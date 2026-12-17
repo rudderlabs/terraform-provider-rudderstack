@@ -551,3 +551,9 @@ func TestDestinationResourceAdobeAnalytics(t *testing.T) {
 func TestAccDestinationAdobeAnalytics(t *testing.T) {
 	acc.AccAssertDestination(t, "adobe_analytics", adobeAnalyticsTestConfigs)
 }
+
+func TestAccDestinationAdobeAnalyticsScriptIntegrityRemoval(t *testing.T) {
+	const hash = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	base := "report_suite_ids = \"id001, id002\""
+	acc.AccAssertDestinationIntegrityRemoval(t, "adobe_analytics", base+"\n"+"proxy_normal_url_integrity = \""+hash+"\"\nproxy_heartbeat_url_integrity = \""+hash+"\"", base, `{"proxyNormalUrlIntegrity":"","proxyHeartbeatUrlIntegrity":""}`)
+}

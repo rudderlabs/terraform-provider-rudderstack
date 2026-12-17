@@ -140,7 +140,7 @@ func init() {
 		"proxy_normal_url_integrity": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "SHA-384 integrity hash(es) for the Adobe Analytics JavaScript SDK URL, separated by single spaces (up to five).",
+			Description:      "SHA-384 integrity hash(es) for the Adobe Analytics JavaScript SDK URL, separated by single spaces (up to five). Leaving this field unset removes a hash previously set in the dashboard.",
 			ValidateDiagFunc: c.StringMatchesRegexp(scriptIntegrityPattern),
 		},
 		"proxy_heartbeat_url": {
@@ -153,7 +153,7 @@ func init() {
 		"proxy_heartbeat_url_integrity": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "SHA-384 integrity hash(es) for the Adobe Analytics Heartbeat SDK URL, separated by single spaces (up to five).",
+			Description:      "SHA-384 integrity hash(es) for the Adobe Analytics Heartbeat SDK URL, separated by single spaces (up to five). Leaving this field unset removes a hash previously set in the dashboard.",
 			ValidateDiagFunc: c.StringMatchesRegexp(scriptIntegrityPattern),
 		},
 		"events_to_types": {

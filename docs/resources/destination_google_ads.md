@@ -126,7 +126,7 @@ Optional:
 - `event_filtering` (Block List, Max: 1) With this option, you can determine which events are blocked or allowed to flow through to Google Ads. (see [below for nested schema](#nestedblock--config--event_filtering))
 - `page_load_conversions` (List of Object) You can configure the page load conversions for multiple instances. (see [below for nested schema](#nestedatt--config--page_load_conversions))
 - `sdk_base_url` (String) Custom Google Ads SDK script URL (up to 500 characters).
-- `sdk_base_url_integrity` (String) SHA-384 integrity hash(es) for the custom Google Ads SDK script URL, separated by single spaces (up to five).
+- `sdk_base_url_integrity` (String) SHA-384 integrity hash(es) for the custom Google Ads SDK script URL, separated by single spaces (up to five). Leaving this field unset removes a hash previously set in the dashboard.
 - `send_page_view` (Boolean) Enabling this setting configures Google Ads to automatically send your `page` events.
 - `use_native_sdk` (Block List, Max: 1) As this is a device mode destination, this setting will always be enabled. (see [below for nested schema](#nestedblock--config--use_native_sdk))
 

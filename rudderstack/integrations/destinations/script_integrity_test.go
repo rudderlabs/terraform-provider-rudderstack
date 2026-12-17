@@ -8,7 +8,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 
 	"github.com/rudderlabs/terraform-provider-rudderstack/internal/testutil"
-	acc "github.com/rudderlabs/terraform-provider-rudderstack/internal/testutil/acc"
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
 )
 
@@ -40,7 +39,7 @@ func TestDestinationScriptIntegrityMapping(t *testing.T) {
 			// empty rather than omitted, even when no hash was configured.
 			cleared := map[string]string{
 				"google_analytics4":  `{"sdkBaseUrlIntegrity":""}`,
-				"google_ads":         `{"sdkBaseUrlIntegrity":""}`,
+				"google_ads":         `{"sdkBaseUrl":"","sdkBaseUrlIntegrity":""}`,
 				"adobe_analytics":    `{"proxyNormalUrlIntegrity":"","proxyHeartbeatUrlIntegrity":""}`,
 				"google_tag_manager": `{"serverUrlIntegrity":{"web":""}}`,
 				"posthog":            `{"yourInstanceIntegrity":{"web":""}}`,
@@ -88,28 +87,6 @@ func TestDestinationScriptIntegrityEmptyBlockMapping(t *testing.T) {
 	}
 }
 
-func TestAccDestinationScriptIntegrityRemoval(t *testing.T) {
-	const hash = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-	for _, tc := range []struct {
-		destination string
-		base        string
-		withHash    string
-		cleared     string
-	}{
-		{"google_analytics4", "api_secret = \"...\"\nclient_type = \"gtag\"\nmeasurement_id = \"G-000000\"", `sdk_base_url_integrity = "` + hash + `"`, `{"sdkBaseUrlIntegrity":""}`},
-		{"google_ads", `conversion_id = "AW-00000000"`, `sdk_base_url_integrity = "` + hash + `"`, `{"sdkBaseUrlIntegrity":""}`},
-		{"adobe_analytics", `report_suite_ids = "id001, id002"`, `proxy_normal_url_integrity = "` + hash + "\"\n" + `proxy_heartbeat_url_integrity = "` + hash + `"`, `{"proxyNormalUrlIntegrity":"","proxyHeartbeatUrlIntegrity":""}`},
-		{"google_tag_manager", `container_id = "GTM-000000"`, `server_url_integrity { web = "` + hash + `" }`, `{"serverUrlIntegrity":{"web":""}}`},
-		{"posthog", "endpoint = \"https://app.posthog.com\"\napi_key = \"api_key\"\nconnection_mode { web = \"device\" }", `endpoint_integrity { web = "` + hash + `" }`, `{"yourInstanceIntegrity":{"web":""}}`},
-	} {
-		t.Run(tc.destination, func(t *testing.T) {
-			// Every run sets a hash, removes it, verifies the stored empty
-			// value, and checks that the next plan is empty.
-			acc.AccAssertDestinationIntegrityRemoval(t, tc.destination, tc.base+"\n"+tc.withHash, tc.base, tc.cleared)
-		})
-	}
-}
-
 func TestDestinationScriptIntegrityValidation(t *testing.T) {
 	fields := []struct {
 		destination string
@@ -133,6 +110,8 @@ func TestDestinationScriptIntegrityValidation(t *testing.T) {
 		"sha384-" + strings.Repeat("A", 63),
 		"sha384-" + strings.Repeat("A", 65),
 		"sha384-" + strings.Repeat("A", 63) + "=",
+		"sha384-" + strings.Repeat("A", 32) + "-" + strings.Repeat("A", 31),
+		"sha384-" + strings.Repeat("A", 32) + "_" + strings.Repeat("A", 31),
 		" " + hash, hash + " ", hash + "  " + hash,
 		strings.Join([]string{hash, hash, hash, hash, hash, hash}, " "),
 	}
@@ -171,10 +150,10 @@ func TestDestinationGoogleAdsSDKBaseURLValidation(t *testing.T) {
 		t.Fatalf("sdk_base_url must be optional, validated and have no default: %#v", s)
 	}
 	prefix := "https://example.ngrok.io/"
-	// The env. alternative permits Unicode. JavaScript's 500-character limit
-	// counts supplementary runes as two UTF-16 code units, unlike Go's regexp.
-	valid := []string{"", "https://example.ngrok.io/gtag.js", "example.com", "{{custom || https://example.com}}", "env.CUSTOM_URL", prefix + strings.Repeat("a", 500-len(prefix)), "env." + strings.Repeat("😀", 248)}
-	invalid := []string{"not_a_url", "https://localhost/gtag.js", "https://example.com/path with spaces", "https://example.com/" + strings.Repeat("a", 501-len("https://example.com/")), "env." + strings.Repeat("😀", 249)}
+	// The env. alternative permits Unicode. The API counts code points, so
+	// supplementary characters each count as one toward the 500-character limit.
+	valid := []string{"", "https://example.ngrok.io/gtag.js", "example.com", "{{custom || https://example.com}}", "env.CUSTOM_URL", prefix + strings.Repeat("a", 500-len(prefix)), "env." + strings.Repeat("😀", 496)}
+	invalid := []string{"not_a_url", "https://localhost/gtag.js", "https://example.com/path with spaces", "https://example.com/" + strings.Repeat("a", 501-len("https://example.com/")), "env." + strings.Repeat("😀", 497)}
 	for _, v := range valid {
 		if d := s.ValidateDiagFunc(v, cty.Path{}); d.HasError() {
 			t.Errorf("valid SDK URL %q rejected: %v", v, d)

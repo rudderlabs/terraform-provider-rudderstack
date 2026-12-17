@@ -73,10 +73,11 @@ func init() {
 			Description: "The endpoint of your PostHog service.",
 		},
 		"endpoint_integrity": {
-			Type:        schema.TypeList,
-			MaxItems:    1,
-			Optional:    true,
-			Description: "SHA-384 integrity hash(es) for the PostHog instance script, separated by single spaces (up to five).",
+			Type:             schema.TypeList,
+			MaxItems:         1,
+			Optional:         true,
+			DiffSuppressFunc: suppressEmptyScriptIntegrityBlock,
+			Description:      "SHA-384 integrity hash(es) for the PostHog instance script, separated by single spaces (up to five). Leaving this field unset removes a hash previously set in the dashboard.",
 			Elem: &schema.Resource{
 				Schema: map[string]*schema.Schema{
 					"web": {

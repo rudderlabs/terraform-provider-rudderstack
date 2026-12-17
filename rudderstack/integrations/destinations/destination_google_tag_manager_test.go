@@ -132,3 +132,9 @@ func TestDestinationResourceGoogleTagManager(t *testing.T) {
 func TestAccDestinationGoogleTagManager(t *testing.T) {
 	acc.AccAssertDestination(t, "google_tag_manager", googleTagManagerTestConfigs)
 }
+
+func TestAccDestinationGoogleTagManagerScriptIntegrityRemoval(t *testing.T) {
+	const hash = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	base := "container_id = \"GTM-000000\""
+	acc.AccAssertDestinationIntegrityRemoval(t, "google_tag_manager", base+"\n"+"server_url_integrity { web = \""+hash+"\" }", base, `{"serverUrlIntegrity":{"web":""}}`)
+}

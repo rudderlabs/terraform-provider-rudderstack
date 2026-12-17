@@ -141,3 +141,9 @@ func TestDestinationResourcePosthog(t *testing.T) {
 func TestAccDestinationPosthog(t *testing.T) {
 	acc.AccAssertDestination(t, "posthog", posthogTestConfigs)
 }
+
+func TestAccDestinationPosthogScriptIntegrityRemoval(t *testing.T) {
+	const hash = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	base := "endpoint = \"https://app.posthog.com\"\napi_key = \"api_key\"\nconnection_mode { web = \"device\" }"
+	acc.AccAssertDestinationIntegrityRemoval(t, "posthog", base+"\n"+"endpoint_integrity { web = \""+hash+"\" }", base, `{"yourInstanceIntegrity":{"web":""}}`)
+}
