@@ -39,3 +39,7 @@
 
 - Don't change `cmd/generatetf` sensitive-field policy inside a destination change. `generateBlock` emits `Sensitive` fields exactly as `main` does. Skipping them drops required secrets (e.g. `postgres.password`, `bigquery.credentials`) and produces invalid HCL for every destination, so a generator-wide fix, such as emitting a variable placeholder, belongs in its own change.
 - HTTP v2 live CRUD acceptance failed on an authenticated update using a placeholder `rudder_account_id`: the API returned 400 because no such account existed in the workspace. Keep live create/update fixtures unauthenticated unless a real linked account is available; cover authenticated account-ID serialization with mock/unit tests instead.
+
+## SDK-7364 — PostHog integrity-removal fixture drift
+
+- `TestAccDestinationPosthogScriptIntegrityRemoval` initially used a minimal `connection_mode { web = "device" }` fixture, but live E2E's post-apply plan removed `use_native_sdk { web = true }` and added empty `property_blacklist`/`xhr_headers` lists. PostHog API defaults and readback depend on web connection mode; base integrity-removal acceptance coverage on the known drift-free `posthogTestConfigs[0].TerraformCreate` (iOS Swift cloud) instead of introducing a minimal web-device fixture.
