@@ -144,6 +144,8 @@ func TestAccDestinationPosthog(t *testing.T) {
 
 func TestAccDestinationPosthogScriptIntegrityRemoval(t *testing.T) {
 	const hash = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-	base := "endpoint = \"https://app.posthog.com\"\napi_key = \"api_key\"\nconnection_mode { web = \"device\" }"
+	// Reuse the drift-free create config: a web/device-only config makes the API
+	// populate unrelated web defaults that cause a post-apply diff.
+	base := posthogTestConfigs[0].TerraformCreate
 	acc.AccAssertDestinationIntegrityRemoval(t, "posthog", base+"\n"+"endpoint_integrity { web = \""+hash+"\" }", base, `{"yourInstanceIntegrity":{"web":""}}`)
 }
