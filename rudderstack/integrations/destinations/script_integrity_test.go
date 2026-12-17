@@ -101,19 +101,31 @@ func TestDestinationScriptIntegrityValidation(t *testing.T) {
 		{"posthog", "endpoint_integrity", true},
 	}
 	hash := "sha384-" + strings.Repeat("A", 64)
+	var hashes []string
 	valid := []string{""}
-	for n := 1; n <= 5; n++ {
-		valid = append(valid, strings.TrimSpace(strings.Repeat(hash+" ", n)))
+	for _, letter := range []string{"A", "B", "C", "D", "E", "F"} {
+		hashes = append(hashes, "sha384-"+strings.Repeat(letter, 64))
+		if len(hashes) <= 5 {
+			valid = append(valid, strings.Join(hashes, " "))
+		}
 	}
-	invalid := []string{
-		"sha256-" + strings.Repeat("A", 64),
-		"sha384-" + strings.Repeat("A", 63),
-		"sha384-" + strings.Repeat("A", 65),
-		"sha384-" + strings.Repeat("A", 63) + "=",
-		"sha384-" + strings.Repeat("A", 32) + "-" + strings.Repeat("A", 31),
-		"sha384-" + strings.Repeat("A", 32) + "_" + strings.Repeat("A", 31),
-		" " + hash, hash + " ", hash + "  " + hash,
-		strings.Join([]string{hash, hash, hash, hash, hash, hash}, " "),
+	invalid := []struct {
+		name, value, message string
+	}{
+		{"text", "not-a-hash", "Invalid hash `not-a-hash`. Enter a sha384 hash (sha384-<hash>)."},
+		{"sha256", "sha256-" + strings.Repeat("A", 64), "Invalid hash `sha256-" + strings.Repeat("A", 64) + "`. Enter a sha384 hash (sha384-<hash>)."},
+		{"short", "sha384-" + strings.Repeat("A", 63), "Invalid hash `sha384-" + strings.Repeat("A", 63) + "`. Enter a sha384 hash (sha384-<hash>)."},
+		{"long", "sha384-" + strings.Repeat("A", 65), "Invalid hash `sha384-" + strings.Repeat("A", 65) + "`. Enter a sha384 hash (sha384-<hash>)."},
+		{"padding", "sha384-" + strings.Repeat("A", 63) + "=", "Invalid hash `sha384-" + strings.Repeat("A", 63) + "=`. Enter a sha384 hash (sha384-<hash>)."},
+		{"base64url dash", "sha384-" + strings.Repeat("A", 32) + "-" + strings.Repeat("A", 31), "Invalid hash `sha384-" + strings.Repeat("A", 32) + "-" + strings.Repeat("A", 31) + "`. Enter a sha384 hash (sha384-<hash>)."},
+		{"base64url underscore", "sha384-" + strings.Repeat("A", 32) + "_" + strings.Repeat("A", 31), "Invalid hash `sha384-" + strings.Repeat("A", 32) + "_" + strings.Repeat("A", 31) + "`. Enter a sha384 hash (sha384-<hash>)."},
+		{"leading space", " " + hash, "Enter up to 5 sha384 hashes (sha384-<hash>), separated by single spaces."},
+		{"trailing space", hash + " ", "Enter up to 5 sha384 hashes (sha384-<hash>), separated by single spaces."},
+		{"double space", hash + "  " + hashes[1], "Enter up to 5 sha384 hashes (sha384-<hash>), separated by single spaces."},
+		{"comma", hash + "," + hashes[1], "Enter up to 5 sha384 hashes (sha384-<hash>), separated by single spaces."},
+		{"tab", hash + "\t" + hashes[1], "Enter up to 5 sha384 hashes (sha384-<hash>), separated by single spaces."},
+		{"six hashes", strings.Join(hashes, " "), "Enter up to 5 sha384 hashes (sha384-<hash>), separated by single spaces."},
+		{"duplicate", hash + " " + hash, "Duplicate hash `" + hash + "`. Enter each hash once."},
 	}
 	for _, field := range fields {
 		t.Run(field.destination+"/"+field.field, func(t *testing.T) {
@@ -130,15 +142,24 @@ func TestDestinationScriptIntegrityValidation(t *testing.T) {
 			if s.Type != schema.TypeString || !s.Optional || s.Default != nil || s.ValidateDiagFunc == nil {
 				t.Fatalf("expected optional validated web/string: %#v", s)
 			}
+			path := cty.GetAttrPath(field.field)
+			name := field.field
+			if field.nested {
+				path = path.IndexInt(0).GetAttr("web")
+				name += ".web"
+			}
 			for _, v := range valid {
-				if d := s.ValidateDiagFunc(v, cty.Path{}); d.HasError() {
+				if d := s.ValidateDiagFunc(v, path); len(d) != 0 {
 					t.Errorf("valid integrity %q rejected: %v", v, d)
 				}
 			}
-			for _, v := range invalid {
-				if d := s.ValidateDiagFunc(v, cty.Path{}); !d.HasError() {
-					t.Errorf("invalid integrity %q accepted", v)
-				}
+			for _, tc := range invalid {
+				t.Run(tc.name, func(t *testing.T) {
+					d := s.ValidateDiagFunc(tc.value, path)
+					if len(d) != 1 || !d.HasError() || d[0].Summary != name+": "+tc.message || !d[0].AttributePath.Equals(path) {
+						t.Errorf("validation of %q = %v; want %s: %s at %v", tc.value, d, name, tc.message, path)
+					}
+				})
 			}
 		})
 	}
@@ -153,15 +174,22 @@ func TestDestinationGoogleAdsSDKBaseURLValidation(t *testing.T) {
 	// The env. alternative permits Unicode. The API counts code points, so
 	// supplementary characters each count as one toward the 500-character limit.
 	valid := []string{"", "https://example.ngrok.io/gtag.js", "example.com", "{{custom || https://example.com}}", "env.CUSTOM_URL", prefix + strings.Repeat("a", 500-len(prefix)), "env." + strings.Repeat("😀", 496)}
-	invalid := []string{"not_a_url", "https://localhost/gtag.js", "https://example.com/path with spaces", "https://example.com/" + strings.Repeat("a", 501-len("https://example.com/")), "env." + strings.Repeat("😀", 497)}
+	invalid := []struct{ value, message string }{
+		{"not_a_url", "sdk_base_url: Please input a valid URL."},
+		{"https://localhost/gtag.js", "sdk_base_url: Please input a valid URL."},
+		{"https://example.com/path with spaces", "sdk_base_url: Please input a valid URL."},
+		{"https://example.com/" + strings.Repeat("a", 501-len("https://example.com/")), "Google Ads SDK base URL must be at most 500 Unicode code points"},
+		{"env." + strings.Repeat("😀", 497), "Google Ads SDK base URL must be at most 500 Unicode code points"},
+	}
+	path := cty.GetAttrPath("sdk_base_url")
 	for _, v := range valid {
-		if d := s.ValidateDiagFunc(v, cty.Path{}); d.HasError() {
+		if d := s.ValidateDiagFunc(v, path); len(d) != 0 {
 			t.Errorf("valid SDK URL %q rejected: %v", v, d)
 		}
 	}
-	for _, v := range invalid {
-		if d := s.ValidateDiagFunc(v, cty.Path{}); !d.HasError() {
-			t.Errorf("invalid SDK URL %q accepted", v)
+	for _, tc := range invalid {
+		if d := s.ValidateDiagFunc(tc.value, path); len(d) != 1 || !d.HasError() || d[0].Summary != tc.message || !d[0].AttributePath.Equals(path) {
+			t.Errorf("validation of %q = %v; want %s at %v", tc.value, d, tc.message, path)
 		}
 	}
 }

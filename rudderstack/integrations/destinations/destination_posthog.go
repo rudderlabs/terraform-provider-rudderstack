@@ -83,7 +83,7 @@ func init() {
 					"web": {
 						Type:             schema.TypeString,
 						Optional:         true,
-						ValidateDiagFunc: c.StringMatchesRegexp(scriptIntegrityPattern),
+						ValidateDiagFunc: validateScriptIntegrity("endpoint_integrity.web"),
 					},
 				},
 			},

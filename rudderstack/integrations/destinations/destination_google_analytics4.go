@@ -84,7 +84,7 @@ func init() {
 			Type:             schema.TypeString,
 			Optional:         true,
 			Description:      "SHA-384 integrity hash(es) for the custom GA4 SDK script URL, separated by single spaces (up to five). Leaving this field unset removes a hash previously set in the dashboard.",
-			ValidateDiagFunc: c.StringMatchesRegexp(scriptIntegrityPattern),
+			ValidateDiagFunc: validateScriptIntegrity("sdk_base_url_integrity"),
 		},
 		"server_container_url": {
 			Type:             schema.TypeString,

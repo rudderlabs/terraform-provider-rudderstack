@@ -1,8 +1,13 @@
 package destinations
 
 import (
+	"fmt"
+	"regexp"
 	"strings"
+	"unicode"
 
+	"github.com/hashicorp/go-cty/cty"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
@@ -41,6 +46,51 @@ func suppressEmptyScriptIntegrityBlock(key, oldValue, newValue string, d *schema
 	return oldWeb == "" && newWeb == ""
 }
 
-// scriptIntegrityPattern matches the dashboard's SRI format: zero to five
-// space-separated SHA-384 hashes (or an empty value).
-const scriptIntegrityPattern = `^$|^sha384-[A-Za-z0-9+/]{64}( sha384-[A-Za-z0-9+/]{64}){0,4}$`
+// Each SRI token must use the dashboard's SHA-384/base64 format.
+var scriptIntegrityHashPattern = regexp.MustCompile(`^sha384-[A-Za-z0-9+/]{64}$`)
+
+// validateScriptIntegrity applies the dashboard's single-space, five-distinct-hash
+// rule. The SDK passes only "web" for nested leaves, so callers supply the full
+// Terraform field name for actionable diagnostics while retaining the cty path.
+func validateScriptIntegrity(field string) schema.SchemaValidateDiagFunc {
+	return func(value interface{}, path cty.Path) diag.Diagnostics {
+		hashes, ok := value.(string)
+		if !ok {
+			return diag.Diagnostics{{Severity: diag.Error, Summary: field + " must be a string", AttributePath: path}}
+		}
+		if hashes == "" {
+			return nil
+		}
+
+		parts := strings.Split(hashes, " ")
+		badSeparator := strings.Contains(hashes, ",") || strings.TrimSpace(hashes) != hashes
+		for _, r := range hashes {
+			if unicode.IsSpace(r) && r != ' ' {
+				badSeparator = true
+				break
+			}
+		}
+		if badSeparator || len(parts) > 5 {
+			return diag.Diagnostics{{Severity: diag.Error, Summary: field + ": Enter up to 5 sha384 hashes (sha384-<hash>), separated by single spaces.", AttributePath: path}}
+		}
+		for _, hash := range parts {
+			if hash == "" {
+				return diag.Diagnostics{{Severity: diag.Error, Summary: field + ": Enter up to 5 sha384 hashes (sha384-<hash>), separated by single spaces.", AttributePath: path}}
+			}
+		}
+
+		var diagnostics diag.Diagnostics
+		seen := make(map[string]bool, len(parts))
+		for _, hash := range parts {
+			switch {
+			case !scriptIntegrityHashPattern.MatchString(hash):
+				diagnostics = append(diagnostics, diag.Diagnostic{Severity: diag.Error, Summary: fmt.Sprintf("%s: Invalid hash `%s`. Enter a sha384 hash (sha384-<hash>).", field, hash), AttributePath: path})
+			case seen[hash]:
+				diagnostics = append(diagnostics, diag.Diagnostic{Severity: diag.Error, Summary: fmt.Sprintf("%s: Duplicate hash `%s`. Enter each hash once.", field, hash), AttributePath: path})
+			default:
+				seen[hash] = true
+			}
+		}
+		return diagnostics
+	}
+}

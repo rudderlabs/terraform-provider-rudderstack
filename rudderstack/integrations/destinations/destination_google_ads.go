@@ -1,6 +1,7 @@
 package destinations
 
 import (
+	"regexp"
 	"unicode/utf8"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -57,7 +58,7 @@ func init() {
 			// The API's Unicode length lookahead counts code points and is not supported by Go's regexp engine.
 			// Keep its URL alternatives and length bound as independent validators.
 			ValidateDiagFunc: c.ValidateAll(
-				c.StringMatchesRegexp(`^(?:\{\{.*\|\|(.*)\}\}|env[.].+|(?:http(s)?://)?[\w.-]+(?:\.[\w.-]+)+[\w\-._~:/?#[\]@!$&'()*+,;=.]*)?$`),
+				validateGoogleAdsSDKBaseURLFormat,
 				validateGoogleAdsSDKBaseURLLength,
 			),
 		},
@@ -65,7 +66,7 @@ func init() {
 			Type:             schema.TypeString,
 			Optional:         true,
 			Description:      "SHA-384 integrity hash(es) for the custom Google Ads SDK script URL, separated by single spaces (up to five). Leaving this field unset removes a hash previously set in the dashboard.",
-			ValidateDiagFunc: c.StringMatchesRegexp(scriptIntegrityPattern),
+			ValidateDiagFunc: validateScriptIntegrity("sdk_base_url_integrity"),
 		},
 		"page_load_conversions": {
 			Type:        schema.TypeList,
@@ -218,6 +219,19 @@ func init() {
 		Properties:   properties,
 		ConfigSchema: schema,
 	})
+}
+
+var googleAdsSDKBaseURLPattern = regexp.MustCompile(`^(?:\{\{.*\|\|(.*)\}\}|env[.].+|(?:http(s)?://)?[\w.-]+(?:\.[\w.-]+)+[\w\-._~:/?#[\]@!$&'()*+,;=.]*)?$`)
+
+func validateGoogleAdsSDKBaseURLFormat(value interface{}, path cty.Path) diag.Diagnostics {
+	url, ok := value.(string)
+	if !ok {
+		return diag.Diagnostics{{Severity: diag.Error, Summary: "Google Ads SDK base URL must be a string", AttributePath: path}}
+	}
+	if !googleAdsSDKBaseURLPattern.MatchString(url) {
+		return diag.Diagnostics{{Severity: diag.Error, Summary: "sdk_base_url: Please input a valid URL.", AttributePath: path}}
+	}
+	return nil
 }
 
 func validateGoogleAdsSDKBaseURLLength(value interface{}, path cty.Path) diag.Diagnostics {
