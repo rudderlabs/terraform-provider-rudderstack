@@ -45,11 +45,11 @@ func TestZendeskDefinitionReadAndImport(t *testing.T) {
 		{"v1", 1, "ZENDESK", 1, false},
 		{"v2 rejects v1", 2, "ZENDESK", 1, true},
 		{"v2 rejects newer", 2, "ZENDESK", 3, true},
-		{"v2 rejects missing version", 2, "ZENDESK", 0, true},
+		{"v2 tolerates missing version", 2, "ZENDESK", 0, false},
 		{"v2 rejects another type", 2, "OTHER", 2, true},
-		{"v2 rejects missing type", 2, "", 2, true},
+		{"v2 tolerates missing type", 2, "", 2, false},
 		{"v1 rejects upgraded v2", 1, "ZENDESK", 2, true},
-		{"v1 tolerates missing version on read", 1, "ZENDESK", 0, true},
+		{"v1 tolerates missing version", 1, "ZENDESK", 0, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cm := configs.ConfigMeta{APIType: "ZENDESK", Version: tc.resource, ConfigSchema: map[string]*schema.Schema{
@@ -70,10 +70,9 @@ func TestZendeskDefinitionReadAndImport(t *testing.T) {
 					} else {
 						_, err = resourceDestinationImportState(cm)(context.Background(), d, cl)
 					}
-					wantError := tc.wantError && !(op == "read" && tc.name == "v1 tolerates missing version on read")
-					if wantError {
+					if tc.wantError {
 						require.Error(t, err)
-						for _, text := range []string{"dest-id", "ZENDESK", fmt.Sprint(tc.remoteVer), fmt.Sprint(tc.resource), "terraform import"} {
+						for _, text := range []string{"dest-id", "ZENDESK", fmt.Sprint(tc.remoteVer), fmt.Sprint(tc.resource), "terraform state rm"} {
 							require.Contains(t, err.Error(), text)
 						}
 						require.Equal(t, "before", d.Get("name"))
@@ -101,7 +100,8 @@ func TestOtherDestinationDefinitionReadAndImport(t *testing.T) {
 		{"matching v2", "HTTP", 2, false},
 		{"wrong type", "ZENDESK", 2, true},
 		{"old version", "HTTP", 1, true},
-		{"missing version", "HTTP", 0, true},
+		{"missing version", "HTTP", 0, false},
+		{"missing type", "", 2, false},
 	} {
 		for _, importing := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/import=%t", tc.name, importing), func(t *testing.T) {
@@ -116,7 +116,7 @@ func TestOtherDestinationDefinitionReadAndImport(t *testing.T) {
 					err = errors.New(diags[0].Summary)
 				}
 				if tc.wantError {
-					require.ErrorContains(t, err, "expected (\"HTTP\", 2)")
+					require.ErrorContains(t, err, "this resource manages \"HTTP\" version 2")
 					require.Equal(t, "before", d.Get("name"))
 				} else {
 					require.NoError(t, err)

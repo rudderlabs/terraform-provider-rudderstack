@@ -7,7 +7,7 @@ description: |-
 
 # rudderstack_destination_zendesk_v2 (Resource)
 
-This resource manages a [Zendesk destination](https://www.rudderstack.com/docs/destinations/crm/zendesk/) using a connected Zendesk OAuth account (definition version 2). The v1 `rudderstack_destination_zendesk` resource remains available for legacy API-token destinations. Connect the OAuth account in the RudderStack UI before creating a v2 destination.
+This resource manages a [Zendesk destination](https://www.rudderstack.com/docs/destinations/streaming-destinations/zendesk/) using a connected Zendesk OAuth account (definition version 2). The v1 `rudderstack_destination_zendesk` resource remains available for legacy API-token destinations. Connect the OAuth account in the RudderStack UI before creating a v2 destination.
 
 ## Example Usage
 
@@ -19,6 +19,6 @@ This resource manages a [Zendesk destination](https://www.rudderstack.com/docs/d
 2. Remove **only the v1 state binding**, not the remote destination: `terraform state rm rudderstack_destination_zendesk.example` (adjust the address for your configuration). Do not run `terraform destroy`.
 3. Replace the v1 HCL resource with `rudderstack_destination_zendesk_v2`, using the same destination name and `rudder_account_id` for the connected OAuth account. Remove `email`, `api_token`, and `domain` from the config.
 4. Import the existing destination ID: `terraform import rudderstack_destination_zendesk_v2.example <destination-id>`.
-5. Run `terraform plan` and reconcile any differences before applying. Imports reject destinations whose type or definition version is not exactly `(ZENDESK, 2)`; a v1 state binding also refuses to refresh a known v2 definition.
+5. Run `terraform plan` and reconcile any differences before applying. Imports and refreshes reject a known type or version mismatch with `(ZENDESK, 2)`; as with other destination resources, an omitted remote type or version is tolerated. A v1 state binding also refuses to refresh a known v2 definition.
 
 {{ .SchemaMarkdown | trimspace }}
