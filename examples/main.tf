@@ -2,7 +2,7 @@ terraform {
   required_providers {
     rudderstack = {
       source  = "rudderlabs/rudderstack"
-      version = "~> 5.1.0" # x-release-please-version
+      version = "~> 5.2.0" # x-release-please-version
     }
   }
   required_version = "~> 1.10.5"
