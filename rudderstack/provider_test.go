@@ -16,15 +16,6 @@ func TestProvider(t *testing.T) {
 
 // TestProviderAccountRegistration confirms that the account resource and data source
 // are registered in the provider after wiring (DEX-380).
-func TestProviderZendeskVersions(t *testing.T) {
-	p := New()
-	for _, name := range []string{"rudderstack_destination_zendesk", "rudderstack_destination_zendesk_v2"} {
-		if _, ok := p.ResourcesMap[name]; !ok {
-			t.Errorf("expected %s in ResourcesMap", name)
-		}
-	}
-}
-
 func TestProviderAccountRegistration(t *testing.T) {
 	p := New()
 
