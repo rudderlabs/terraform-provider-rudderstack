@@ -8,13 +8,33 @@ description: |-
 # rudderstack_destination_customerio_audience_v2 (Resource)
 
 This resource manages a Customer.io Audience destination on definition version 2. The destination links a
-RudderStack account through `rudder_account_id`. The site ID, API key and App API key belong to the account,
-so this resource has no `site_id`, `api_key`, `app_api_key` or `region`. For more information check
+RudderStack account through `rudder_account_id`. The account must already exist and must use the
+`DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY` definition. Copy its ID from the RudderStack dashboard, the accounts
+API or rudder-cli. The site ID, region, API key and App API key belong to the account, so this resource has no
+`site_id`, `region`, `api_key` or `app_api_key`. For more information check
 https://www.rudderstack.com/docs/destinations/customerio-audience/
 
-To keep inline credentials, use `rudderstack_destination_customerio_audience` (version 1). Switching from
-inline credentials to an account means creating a new destination with this resource. Existing version 1
-destinations are not upgraded, and importing a version 1 ID into this resource is rejected.
+To keep inline credentials, use `rudderstack_destination_customerio_audience` (version 1). Importing a version 1
+ID into this resource is rejected.
+
+## Upgrading from `rudderstack_destination_customerio_audience`
+
+The v1 resource is not upgraded automatically. First upgrade the existing destination to version 2 in the
+RudderStack UI or API by linking an account. From then on, plans using the v1 resource fail with a
+definition-version error until it is removed from state. Then remove only the old Terraform state entry (this
+does **not** delete the remote destination):
+
+```sh
+terraform state rm 'rudderstack_destination_customerio_audience.example'
+```
+
+Replace the v1 HCL resource with `rudderstack_destination_customerio_audience_v2` and set `rudder_account_id`, then
+import the same destination ID:
+
+```sh
+terraform import 'rudderstack_destination_customerio_audience_v2.example' '<destination-id>'
+terraform plan
+```
 
 ## Example Usage
 

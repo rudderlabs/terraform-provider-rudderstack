@@ -57,10 +57,10 @@ func resolveOAuthAccountID(t *testing.T, destination string) string {
 
 	account, matchCount := selectOAuthAccount(accounts, destination)
 	if matchCount == 0 {
-		t.Fatalf("no OAuth account found for type %q (category \"destination\") in the test workspace:\nconnect a %s account in the workspace that RUDDERSTACK_ACCESS_TOKEN belongs to,\nor run with TF_ACC_PLAN_ONLY=1 to validate the plan only", destination, destination)
+		t.Fatalf("no account found for definition type %q (category \"destination\") in the test workspace:\ncreate a %s account in the workspace that RUDDERSTACK_ACCESS_TOKEN belongs to,\nor run with TF_ACC_PLAN_ONLY=1 to validate the plan only", destination, destination)
 	}
 	if strings.TrimSpace(account.ID) == "" {
-		t.Fatalf("failed to resolve OAuth account ID for type %q (category \"destination\"): matched account has an empty ID", destination)
+		t.Fatalf("failed to resolve account ID for type %q (category \"destination\"): matched account has an empty ID", destination)
 	}
 
 	if matchCount > 1 {

@@ -25,11 +25,31 @@ var customerioAudienceV2TestConfigs = []c.TestConfig{
 				connection_mode {
 					warehouse = "cloud"
 				}
+				consent_management {
+					warehouse = [{
+						provider = "custom"
+						resolution_strategy = "and"
+						consents = ["one_warehouse", "two_warehouse", "three_warehouse"]
+					}]
+				}
 			`,
 		APIUpdate: `{
 				"rudderAccountId": "__ACCOUNT_ID__",
 				"connectionMode": {
 					"warehouse": "cloud"
+				},
+				"consentManagement": {
+					"warehouse": [
+						{
+							"provider": "custom",
+							"resolutionStrategy": "and",
+							"consents": [
+								{"consent": "one_warehouse"},
+								{"consent": "two_warehouse"},
+								{"consent": "three_warehouse"}
+							]
+						}
+					]
 				}
 			}`,
 	},
@@ -42,7 +62,8 @@ func TestDestinationResourceCustomerioAudienceV2(t *testing.T) {
 // The acceptance run swaps __ACCOUNT_ID__ for the oldest "customerio_audience" destination account in
 // the test workspace, so no made-up id reaches the server. The account holds the credentials, which
 // this repo cannot create (it only has a BigQuery account resource). It fails when no such account
-// exists; plan-only runs keep the placeholder and call no API.
+// exists; plan-only runs keep the placeholder and call no API. Create and update share one account id
+// because the workspace holds a single seeded account.
 func TestAccDestinationCustomerioAudienceV2(t *testing.T) {
 	acc.AccAssertAccountDestination(t, "customerio_audience_v2", "customerio_audience", customerioAudienceV2TestConfigs)
 }

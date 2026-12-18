@@ -39,6 +39,8 @@ grep -rh --include='*.go' "^func TestAcc" rudderstack/integrations \
 
 **OAuth destination accounts.** Full-CRUD tests for OAuth destinations resolve a real `rudderAccountId` at runtime by listing accounts in the test workspace and matching the destination account definition type. A missing matching destination-category account is a hard failure: connect the required account in the workspace associated with `RUDDERSTACK_ACCESS_TOKEN`. In `TF_ACC_PLAN_ONLY=1` mode, these tests retain their fixture placeholder and perform schema validation with zero API calls.
 
+**Non-OAuth destination accounts.** The same lookup serves destinations that link a non-OAuth account. `TestAccDestinationCustomerioAudienceV2` needs a `DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY` account in the acceptance workspace. Seed it once the account definition is live; until then the test fails with "no account found".
+
 **Plan-only exceptions.** `TestAccSourceFacebookLeadAds` skips full CRUD because the source is catalog-hidden and the backend blocks creating it. It still runs in plan-only mode. To find all remaining exceptions:
 
 ```bash
