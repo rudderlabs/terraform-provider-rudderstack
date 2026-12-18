@@ -1,5 +1,29 @@
 # Changelog
 
+## [5.2.0](https://github.com/rudderlabs/terraform-provider-rudderstack/compare/v5.1.0...v5.2.0) (2026-12-18)
+
+
+### Features
+
+* add HTTP v2 Terraform destination resource ([#365](https://github.com/rudderlabs/terraform-provider-rudderstack/issues/365)) ([9ed14f6](https://github.com/rudderlabs/terraform-provider-rudderstack/commit/9ed14f661e45300b0e86980158d904866e539b27))
+* add optional sri hashes for destination script urls ([#368](https://github.com/rudderlabs/terraform-provider-rudderstack/issues/368)) ([7b8cbe6](https://github.com/rudderlabs/terraform-provider-rudderstack/commit/7b8cbe6351cb60a8628110e1f54b351cca2eeacb))
+* **webhook:** add optional config block to webhook source ([#369](https://github.com/rudderlabs/terraform-provider-rudderstack/issues/369)) ([d63b06e](https://github.com/rudderlabs/terraform-provider-rudderstack/commit/d63b06ee4d543a9d08c6ef6e77704d63f6a41973))
+
+
+### Bug Fixes
+
+* map ga4 extend_page_view_params to its web key ([#372](https://github.com/rudderlabs/terraform-provider-rudderstack/issues/372)) ([5ff730c](https://github.com/rudderlabs/terraform-provider-rudderstack/commit/5ff730c054b28ef7c7881f762c45ea19b5554934))
+
+
+### Reverts
+
+* remove HTTP v2 specific branch from shared destination code ([#373](https://github.com/rudderlabs/terraform-provider-rudderstack/issues/373)) ([d1f28c1](https://github.com/rudderlabs/terraform-provider-rudderstack/commit/d1f28c15ca5e383f33e32a92f8993a8bdc469788))
+
+
+### Miscellaneous
+
+* **qualtrics:** use a zone ID as the sample project ID ([#371](https://github.com/rudderlabs/terraform-provider-rudderstack/issues/371)) ([65808d0](https://github.com/rudderlabs/terraform-provider-rudderstack/commit/65808d00baf89358a1f624b6a620079f4c72f62e))
+
 ## [5.1.0](https://github.com/rudderlabs/terraform-provider-rudderstack/compare/v5.0.3...v5.1.0) (2026-12-03)
 
 

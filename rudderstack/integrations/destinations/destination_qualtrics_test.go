@@ -11,21 +11,21 @@ import (
 var qualtricsTestConfigs = []c.TestConfig{
 	{
 		TerraformCreate: `
-				project_id = "p-id"
+				project_id = "ZN_abcDEF123456789"
 				brand_id = "b-id"
 				use_native_sdk {
 					web = true
 				}
 			`,
 		APICreate: `{
-				"projectId": "p-id",
+				"projectId": "ZN_abcDEF123456789",
 				"brandId": "b-id",
 				"useNativeSDK": {
 					"web": true
 				}
 			}`,
 		TerraformUpdate: `
-				project_id = "p-id"
+				project_id = "ZN_abcDEF123456789"
 				brand_id = "b-id"
 
 				enable_generic_page_title = true
@@ -67,7 +67,7 @@ var qualtricsTestConfigs = []c.TestConfig{
 				}
 			`,
 		APIUpdate: `{
-				"projectId": "p-id",
+				"projectId": "ZN_abcDEF123456789",
 				"brandId": "b-id",
 				"eventFilteringOption": "blacklistedEvents",
 				"blacklistedEvents": [

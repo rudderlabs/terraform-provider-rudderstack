@@ -8,7 +8,9 @@ resource "rudderstack_destination_adobe_analytics" "example" {
     # ssl_heartbeat = true
     # heartbeat_tracking_server_url= "http://heartbeaturl.com"
     # proxy_normal_url = "http://normalproxy.com"
+    # proxy_normal_url_integrity = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
     # proxy_heartbeat_url = "http://heartbeatproxy.com"
+    # proxy_heartbeat_url_integrity = "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
     # marketing_cloud_org_id = "test_234"
     # drop_visitor_id = false
     # timestamp_optional_reporting = true

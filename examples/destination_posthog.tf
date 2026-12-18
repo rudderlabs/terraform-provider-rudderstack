@@ -2,6 +2,9 @@ resource "rudderstack_destination_posthog" "example" {
   name = "example-posthog"
   config {
     endpoint = "https://app.posthog.com" # Your PostHog instance URL
+    # endpoint_integrity {
+    #   web = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    # }
     api_key = "..."
     use_v2_group = true
     connection_mode {

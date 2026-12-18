@@ -1,6 +1,11 @@
 package destinations
 
 import (
+	"regexp"
+	"unicode/utf8"
+
+	"github.com/hashicorp/go-cty/cty"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
@@ -12,6 +17,8 @@ func init() {
 
 	properties := []c.ConfigProperty{
 		c.Simple("conversionID", "conversion_id"),
+		clearableStringProperty("sdkBaseUrl", "sdk_base_url"),
+		clearableStringProperty("sdkBaseUrlIntegrity", "sdk_base_url_integrity"),
 		c.ArrayWithObjects("pageLoadConversions", "page_load_conversions", map[string]interface{}{
 			"conversionLabel": "label",
 			"name":            "name",
@@ -43,6 +50,23 @@ func init() {
 			Required:         true,
 			Description:      "Enter your Google Ads Conversion ID.",
 			ValidateDiagFunc: c.StringMatchesRegexp("(^\\{\\{.*\\|\\|(.*)\\}\\}$)|(^env[.].+)|^AW-(.{0,100})$"),
+		},
+		"sdk_base_url": {
+			Type:        schema.TypeString,
+			Optional:    true,
+			Description: "Full Google Ads SDK script URL, including the https:// scheme (up to 500 characters). The SDK appends ?id=<conversion ID> and throws if the URL has no scheme, even though the API accepts bare domains.",
+			// The API's Unicode length lookahead counts code points and is not supported by Go's regexp engine.
+			// Keep its URL alternatives and length bound as independent validators.
+			ValidateDiagFunc: c.ValidateAll(
+				validateGoogleAdsSDKBaseURLFormat,
+				validateGoogleAdsSDKBaseURLLength,
+			),
+		},
+		"sdk_base_url_integrity": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			Description:      "SHA-384 integrity hash(es) for the custom Google Ads SDK script URL, separated by single spaces (up to five). Leaving this field unset removes a hash previously set in the dashboard.",
+			ValidateDiagFunc: validateScriptIntegrity("sdk_base_url_integrity"),
 		},
 		"page_load_conversions": {
 			Type:        schema.TypeList,
@@ -195,4 +219,28 @@ func init() {
 		Properties:   properties,
 		ConfigSchema: schema,
 	})
+}
+
+var googleAdsSDKBaseURLPattern = regexp.MustCompile(`^(?:\{\{.*\|\|(.*)\}\}|env[.].+|(?:http(s)?://)?[\w.-]+(?:\.[\w.-]+)+[\w\-._~:/?#[\]@!$&'()*+,;=.]*)?$`)
+
+func validateGoogleAdsSDKBaseURLFormat(value interface{}, path cty.Path) diag.Diagnostics {
+	url, ok := value.(string)
+	if !ok {
+		return diag.Diagnostics{{Severity: diag.Error, Summary: "Google Ads SDK base URL must be a string", AttributePath: path}}
+	}
+	if !googleAdsSDKBaseURLPattern.MatchString(url) {
+		return diag.Diagnostics{{Severity: diag.Error, Summary: "sdk_base_url: Please input a valid URL.", AttributePath: path}}
+	}
+	return nil
+}
+
+func validateGoogleAdsSDKBaseURLLength(value interface{}, path cty.Path) diag.Diagnostics {
+	url, ok := value.(string)
+	if !ok {
+		return diag.Diagnostics{{Severity: diag.Error, Summary: "Google Ads SDK base URL must be a string", AttributePath: path}}
+	}
+	if utf8.RuneCountInString(url) > 500 {
+		return diag.Diagnostics{{Severity: diag.Error, Summary: "Google Ads SDK base URL must be at most 500 Unicode code points", AttributePath: path}}
+	}
+	return nil
 }

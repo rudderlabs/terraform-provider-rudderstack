@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
 	"github.com/rudderlabs/rudder-iac/api/client"
@@ -264,9 +265,86 @@ func TestPopulateDestinationFromState_NoVersionSetsZero(t *testing.T) {
 	assert.Equal(t, int64(0), destination.Version)
 }
 
-// The backend redacts Sensitive fields from responses. storeDestinationToState
-// must keep the secret already in state rather than clear it, else the field
-// shows perpetual plan drift.
+func destinationImportConfigMeta(apiType string, version int) configs.ConfigMeta {
+	return configs.ConfigMeta{
+		APIType: apiType,
+		Version: version,
+		ConfigSchema: map[string]*schema.Schema{
+			"endpoint": {Type: schema.TypeString, Optional: true},
+		},
+		Properties: []configs.ConfigProperty{configs.Simple("endpoint", "endpoint")},
+	}
+}
+
+func TestResourceDestinationImportThenUpdate(t *testing.T) {
+	// Not HTTP v2: its override handling needs the raw HCL config that a real apply supplies.
+	cm := destinationImportConfigMeta("EXAMPLE", 2)
+	service := &destinationImportTestService{}
+	service.On("Get", mock.Anything, "some-id").Return(&client.Destination{
+		ID: "some-id", Type: "EXAMPLE", Version: 2, Name: "imported", IsEnabled: true,
+	}, nil).Once() // Import read; the definition guard runs inside it.
+	service.On("Update", mock.Anything, mock.MatchedBy(func(dest *client.Destination) bool {
+		return dest.ID == "some-id" && dest.Type == "EXAMPLE" && dest.Version == 2 &&
+			dest.Name == "updated" && !dest.IsEnabled
+	})).Return(&client.Destination{ID: "some-id"}, nil).Once()
+	service.On("Get", mock.Anything, "some-id").Return(&client.Destination{
+		ID: "some-id", Type: "EXAMPLE", Version: 2, Name: "updated", IsEnabled: false,
+	}, nil).Once() // Post-update read.
+
+	d := schema.TestResourceDataRaw(t, resourceDestinationSchema(cm), map[string]interface{}{"name": "imported"})
+	d.SetId("some-id")
+	c := &Client{Destinations: service}
+	states, err := resourceDestination(cm).Importer.StateContext(context.Background(), d, c)
+	require.NoError(t, err)
+	require.Equal(t, []*schema.ResourceData{d}, states)
+	assert.Equal(t, "imported", d.Get("name"))
+
+	require.NoError(t, d.Set("name", "updated"))
+	require.NoError(t, d.Set("enabled", false))
+	diagnostics := resourceDestination(cm).UpdateContext(context.Background(), d, c)
+	require.False(t, diagnostics.HasError(), "%v", diagnostics)
+	assert.Equal(t, "some-id", d.Id())
+	assert.Equal(t, "updated", d.Get("name"))
+	assert.Equal(t, false, d.Get("enabled"))
+	service.AssertExpectations(t)
+}
+
+type destinationImportTestService struct{ mock.Mock }
+
+func (s *destinationImportTestService) Get(ctx context.Context, id string) (*client.Destination, error) {
+	args := s.Called(ctx, id)
+	return args.Get(0).(*client.Destination), args.Error(1)
+}
+
+func (s *destinationImportTestService) Create(ctx context.Context, d *client.Destination) (*client.Destination, error) {
+	args := s.Called(ctx, d)
+	return args.Get(0).(*client.Destination), args.Error(1)
+}
+
+func (s *destinationImportTestService) Update(ctx context.Context, d *client.Destination) (*client.Destination, error) {
+	args := s.Called(ctx, d)
+	return args.Get(0).(*client.Destination), args.Error(1)
+}
+
+func (s *destinationImportTestService) Delete(ctx context.Context, id string) error {
+	return s.Called(ctx, id).Error(0)
+}
+
+// The API returns HTTP v2 headers in plain text, so a header changed outside
+// Terraform must reach state and show up in the plan rather than be masked.
+func TestStoreHTTPV2DestinationReadsHeadersFromAPI(t *testing.T) {
+	cm := configs.Destinations.Entries()["http_v2"]
+	d := schema.TestResourceDataRaw(t, resourceDestinationSchema(cm), map[string]interface{}{
+		"name":   "http-test",
+		"config": []interface{}{map[string]interface{}{"headers": []interface{}{map[string]interface{}{"to": "x-origin", "from": "terraform"}}}},
+	})
+	remote := &client.Destination{ID: "id", Name: "http-test", Config: json.RawMessage(`{"headers":[{"to":"x-origin","from":"changed-in-ui"}]}`)}
+	require.NoError(t, storeDestinationToState(cm, remote, d))
+	headers := d.Get("config.0.headers").([]interface{})
+	require.Len(t, headers, 1)
+	assert.Equal(t, "changed-in-ui", headers[0].(map[string]interface{})["from"])
+}
+
 func TestStoreDestinationToState_PreservesRedactedSecret(t *testing.T) {
 	cm := configs.ConfigMeta{
 		APIType: "TEST",
@@ -294,4 +372,61 @@ func TestStoreDestinationToState_PreservesRedactedSecret(t *testing.T) {
 
 	assert.Equal(t, "shh", d.Get("config.0.api_secret"), "redacted secret must be preserved from state")
 	assert.Equal(t, "pub", d.Get("config.0.api_key"))
+}
+
+// getOnlyDestinations serves one destination from Get; other methods are unused.
+type getOnlyDestinations struct {
+	DestinationsService
+	destination *client.Destination
+}
+
+func (g getOnlyDestinations) Get(_ context.Context, _ string) (*client.Destination, error) {
+	return g.destination, nil
+}
+
+func TestResourceDestinationRead_RejectsOtherDefinitionVersion(t *testing.T) {
+	cm := configs.ConfigMeta{
+		APIType:      "TEST",
+		Version:      1,
+		ConfigSchema: map[string]*schema.Schema{"api_key": {Type: schema.TypeString, Optional: true}},
+		Properties:   []configs.ConfigProperty{configs.Simple("apiKey", "api_key")},
+	}
+
+	for _, tc := range []struct {
+		name          string
+		remoteType    string
+		remoteVersion int64
+		wantErr       string
+	}{
+		{name: "same definition", remoteType: "TEST", remoteVersion: 1},
+		{name: "upgraded to another version", remoteType: "TEST", remoteVersion: 2, wantErr: `is "TEST" version 2, but this resource manages "TEST" version 1`},
+		{name: "another type on the same version", remoteType: "OTHER", remoteVersion: 1, wantErr: `is "OTHER" version 1, but this resource manages "TEST" version 1`},
+		{name: "type and version omitted by the backend", remoteType: "", remoteVersion: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := &Client{Destinations: getOnlyDestinations{destination: &client.Destination{
+				ID: "dst-1", Type: tc.remoteType, Version: tc.remoteVersion, Name: "n", Config: json.RawMessage(`{"apiKey":"k"}`),
+			}}}
+
+			d := schema.TestResourceDataRaw(t, resourceDestinationSchema(cm), map[string]interface{}{"name": "n"})
+			d.SetId("dst-1")
+			diags := resourceDestinationRead(cm)(context.Background(), d, m)
+			assert.Equal(t, "dst-1", d.Id(), "the ID must never be cleared: that would plan a duplicate create")
+
+			imported := schema.TestResourceDataRaw(t, resourceDestinationSchema(cm), map[string]interface{}{})
+			imported.SetId("dst-1")
+			_, importErr := resourceDestinationImportState(cm)(context.Background(), imported, m)
+
+			if tc.wantErr == "" {
+				require.False(t, diags.HasError(), "%v", diags)
+				require.NoError(t, importErr)
+				assert.Equal(t, "k", d.Get("config.0.api_key"))
+				return
+			}
+			require.True(t, diags.HasError())
+			assert.Contains(t, diags[0].Summary, tc.wantErr)
+			require.Error(t, importErr)
+			assert.Contains(t, importErr.Error(), "could not import destination: "+diags[0].Summary)
+		})
+	}
 }

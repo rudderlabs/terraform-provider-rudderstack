@@ -10,6 +10,10 @@ description: |-
 This resource represents a Webhook event stream source. For more information check
 https://www.rudderstack.com/docs/stream-sources/webhook-source
 
+The `config` block is optional. Without it the source is created with the default config, and
+a config changed outside Terraform is kept. Set `user_id_path` so users are counted correctly
+for MTU.
+
 ## Example Usage
 
 {{tffile "examples/source_webhook.tf"}}

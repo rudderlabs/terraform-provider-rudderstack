@@ -126,3 +126,23 @@ Refinement of the original story. All decisions below were validated against the
 * **Backfill verification** (deferred): how to prove none of the 47 `Version: 1` edits were missed — options were (a) a unit test iterating `configs.Destinations.Entries()` asserting `Version == 1` for all bare names, (b) PR review + grep, (c) a static check. Decision deferred. Recommend (a) as a cheap belt-and-suspenders test regardless of review.
 * `common_config_meta.go` **interaction**: the existing consent-management helper returns `([]ConfigProperty, map[string]*schema.Schema})` fragments composed by callers into a `ConfigMeta`. It does not need to know about `Version` — callers set `Version` on the assembled `ConfigMeta`. To be confirmed during implementation that no `common_config_meta` caller breaks.
 * **PR #625 merge target**: confirm it merges into a branch the provider can consume (main or a release branch) before pinning the SHA.
+
+## 13\. Rollout framework — INT-7840
+
+Decisions made before registering the first `_v2` resource, so every later version follows one pattern.
+
+* **Definition guard (closes the §2 known gap).** `resourceDestinationRead` fails when the API returns a `type` or `version` other than the resource's `ConfigMeta.APIType` / `ConfigMeta.Version`. It applies to every destination, v1 included, and import inherits it through Read. A destination upgraded in the UI otherwise gets read through the old version's schema, losing fields, and the next update sends the old version back. Comparing the type also stops a destination ID of another type that happens to share the version number from being imported.
+  * It returns an error and never clears the ID: clearing it would plan a create, i.e. a duplicate destination.
+  * A response with no `type` (empty) or no `version` (0) is not compared, per §6.
+  * If no resource exists yet for the remote version, `terraform state rm` is the way out; the error message says so.
+* **Versioning adds no per-destination hooks; shared code stays destination-agnostic.** `resource_destination.go` must not branch on `APIType` or `Version`. A new version's schema quirks are handled at the integration level, inside its own `ConfigMeta`, with the existing mechanisms:
+  * **Payload mapping** uses `Properties`, including custom `ConfigProperty` funcs.
+  * **Cross-field rules** use the schema's `ConflictsWith`, `RequiredWith`, `ExactlyOneOf` and `AtLeastOneOf`. Value-dependent rules, such as "required when format is JSON", are left to the backend's API validation.
+  * **Omitted vs explicitly empty.** `ConfigProperty` sees only state, where the SDK flattens both to an empty list. Prefer HCL that makes such a meaning explicit.
+  * **No exceptions, HTTP v2 included.** Upstream gives an explicitly empty HTTP v2 override `queryParams`/`pathParams` the meaning "clear inherited params", and an omitted one "inherit". The provider does not tell them apart: an omitted override list is sent as `[]`, the same as an explicitly empty one. Empty override strings are dropped inside the HTTP v2 `ConfigProperty`, since the API rejects `""`.
+* **Standalone `ConfigMeta` vs `ComposeConfigMeta`.** Use `ComposeConfigMeta` only when the new version really is a delta of the old one. `Delta.RemovedProperties` matches on `ConfigProperty.Name`, which no v1 property sets yet, so dropping a v1 mapping requires naming it first. A redesigned definition (for example, HTTP v2 with account-based auth and event overrides) registers a standalone `ConfigMeta` with `Version: 2`.
+* **Upgrade documentation.** No automatic v1→v2 state move exists: Terraform Plugin SDK v2 can't move state across resource types. Each `_vN` resource's docs carry an "Upgrading from `rudderstack_destination_<name>`" section with these steps:
+  1. Upgrade the destination to the new version in the RudderStack UI. From this point the v1 resource fails to refresh with the guard error above.
+  2. Run `terraform state rm` on the v1 resource. This does not delete the remote destination.
+  3. Replace the HCL with the `_vN` resource and run `terraform import` with the same destination ID.
+  4. Run `terraform plan` and expect no changes.

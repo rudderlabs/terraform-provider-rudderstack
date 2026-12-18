@@ -18,8 +18,9 @@ func init() {
 		c.Simple("measurementId", "measurement_id", c.SkipZeroValue),
 		c.Simple("firebaseAppId", "firebase_app_id", c.SkipZeroValue),
 		c.Simple("debugMode", "debug_mode"),
-		c.Simple("extendPageViewParams", "extend_page_view_params", c.SkipZeroValue),
+		c.Simple("extendPageViewParams.web", "extend_page_view_params"),
 		c.Simple("sdkBaseUrl", "sdk_base_url", c.SkipZeroValue),
+		clearableStringProperty("sdkBaseUrlIntegrity", "sdk_base_url_integrity"),
 		c.Simple("serverContainerUrl", "server_container_url", c.SkipZeroValue),
 		c.ArrayWithObjects("piiPropertiesToIgnore", "pii_properties_to_ignore", map[string]interface{}{
 			"piiProperty": "pii_property",
@@ -76,8 +77,14 @@ func init() {
 		"sdk_base_url": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Enter your GA4 Custom Domain URL. By default, it is https://www.googletagmanager.com.",
+			Description:      "Enter the GA4 custom base domain URL (without /gtag/js, which GA4 appends). By default, it is https://www.googletagmanager.com.",
 			ValidateDiagFunc: c.ValidateAll(c.StringMatchesRegexp(ga4URLPattern), c.StringNotMatchesRegexp(ga4NgrokPattern)),
+		},
+		"sdk_base_url_integrity": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			Description:      "SHA-384 integrity hash(es) for the custom GA4 SDK script URL, separated by single spaces (up to five). Leaving this field unset removes a hash previously set in the dashboard.",
+			ValidateDiagFunc: validateScriptIntegrity("sdk_base_url_integrity"),
 		},
 		"server_container_url": {
 			Type:             schema.TypeString,

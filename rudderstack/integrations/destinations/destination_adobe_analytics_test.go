@@ -22,10 +22,16 @@ var adobeAnalyticsTestConfigs = []c.TestConfig{
   				"preferVisitorId": false,
   				"trackPageName": true,
   				"timestampOption": "disabled",
-  				"productIdentifier": "name"
+				"productIdentifier": "name",
+				"proxyNormalUrlIntegrity": "",
+				"proxyHeartbeatUrlIntegrity": ""
 			}`,
 		TerraformUpdate: `
 				report_suite_ids = "id003, id004"
+					proxy_normal_url = "https://example.com/adobe.js"
+					proxy_normal_url_integrity = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+					proxy_heartbeat_url = "https://example.com/heartbeat.js"
+					proxy_heartbeat_url_integrity = "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
 				events_to_types = [{
 					from = "video start"
 					to = "heartbeatPlaybackStarted"
@@ -169,6 +175,10 @@ var adobeAnalyticsTestConfigs = []c.TestConfig{
 			  `,
 		APIUpdate: `{
 				"reportSuiteIds": "id003, id004",
+					"proxyNormalUrl": "https://example.com/adobe.js",
+					"proxyNormalUrlIntegrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+					"proxyHeartbeatUrl": "https://example.com/heartbeat.js",
+					"proxyHeartbeatUrlIntegrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
 				"sslHeartbeat": true,
 				"eventsToTypes": [
 				  {
@@ -540,4 +550,10 @@ func TestDestinationResourceAdobeAnalytics(t *testing.T) {
 
 func TestAccDestinationAdobeAnalytics(t *testing.T) {
 	acc.AccAssertDestination(t, "adobe_analytics", adobeAnalyticsTestConfigs)
+}
+
+func TestAccDestinationAdobeAnalyticsScriptIntegrityRemoval(t *testing.T) {
+	const hash = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	base := "report_suite_ids = \"id001, id002\""
+	acc.AccAssertDestinationIntegrityRemoval(t, "adobe_analytics", base+"\n"+"proxy_normal_url_integrity = \""+hash+"\"\nproxy_heartbeat_url_integrity = \""+hash+"\"", base, `{"proxyNormalUrlIntegrity":"","proxyHeartbeatUrlIntegrity":""}`)
 }

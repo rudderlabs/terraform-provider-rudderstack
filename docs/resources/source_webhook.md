@@ -10,11 +10,21 @@ description: |-
 This resource represents a Webhook event stream source. For more information check
 https://www.rudderstack.com/docs/stream-sources/webhook-source
 
+The `config` block is optional. Without it the source is created with the default config, and
+a config changed outside Terraform is kept. Set `user_id_path` so users are counted correctly
+for MTU.
+
 ## Example Usage
 
 ```terraform
 resource "rudderstack_source_webhook" "example" {
   name = "example-webhook"
+
+  # Optional. Without this block the source is created with the default config.
+  config {
+    put_request_details_in_context = false
+    user_id_path                   = "data.user.id"
+  }
 }
 ```
 
@@ -27,6 +37,7 @@ resource "rudderstack_source_webhook" "example" {
 
 ### Optional
 
+- `config` (Block List, Max: 1) Source specific configuration. Check the nested block documenation for more information. (see [below for nested schema](#nestedblock--config))
 - `enabled` (Boolean) An enabled source allows data to be read from it. For event stream sources this controls wether events can be sent to that source by various SDKs.
 - `settings` (Block List, Max: 1) Source settings for geo enrichment and event retry storage. (see [below for nested schema](#nestedblock--settings))
 
@@ -36,6 +47,15 @@ resource "rudderstack_source_webhook" "example" {
 - `id` (String) The ID of this resource.
 - `updated_at` (String) Time when the resource was last updated, in ISO 8601 format.
 - `write_key` (String) The write key that identifies the source in RudderStack data plane.
+
+<a id="nestedblock--config"></a>
+### Nested Schema for `config`
+
+Optional:
+
+- `put_request_details_in_context` (Boolean) Add the source request details (headers, query parameters and so on) to the event context.
+- `user_id_path` (String) Dot path in the webhook request body whose value is set as userId, for example `user_id` or `data.user.id`. Set it so users are counted correctly for MTU.
+
 
 <a id="nestedblock--settings"></a>
 ### Nested Schema for `settings`

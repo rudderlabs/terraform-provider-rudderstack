@@ -5,6 +5,9 @@ resource "rudderstack_destination_google_tag_manager" "example" {
     container_id = "GTM-000000"
 
     server_url = "https://example.com"
+    # server_url_integrity {
+    #   web = "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    # }
 
     use_native_sdk {
       web = true

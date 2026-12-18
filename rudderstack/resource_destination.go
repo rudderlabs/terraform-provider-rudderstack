@@ -116,12 +116,6 @@ func resourceDestinationCreate(cm configs.ConfigMeta) schema.CreateContextFunc {
 }
 
 func resourceDestinationRead(cm configs.ConfigMeta) schema.ReadContextFunc {
-	return readDestination(cm, false)
-}
-
-// Imports must identify the exact definition; normal reads tolerate the
-// unversioned legacy Zendesk v1 response without silently accepting a v2 one.
-func readDestination(cm configs.ConfigMeta, importing bool) schema.ReadContextFunc {
 	return func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 		c, ok := m.(*Client)
 		if !ok {
@@ -140,9 +134,15 @@ func readDestination(cm configs.ConfigMeta, importing bool) schema.ReadContextFu
 			return diag.FromErr(err)
 		}
 
-		// Check before decoding a different definition's config or clearing state.
-		if err := validateDestinationDefinition(cm, destination, id, importing); err != nil {
-			return diag.FromErr(err)
+		// Another definition (e.g. upgraded in the UI) would be read through the wrong
+		// schema. Error, never clear the ID: that plans a duplicate create. Empty or 0
+		// means the backend omitted the field.
+		if (destination.Type != "" && destination.Type != cm.APIType) ||
+			(destination.Version != 0 && destination.Version != int64(cm.Version)) {
+			return diag.Errorf("destination %q is %q version %d, but this resource manages %q version %d: "+
+				"run `terraform state rm` on this resource to stop managing it here, then import the ID into the "+
+				"resource for that version if the provider has one",
+				id, destination.Type, destination.Version, cm.APIType, cm.Version)
 		}
 
 		if err := storeDestinationToState(cm, destination, d); err != nil {
@@ -151,24 +151,6 @@ func readDestination(cm configs.ConfigMeta, importing bool) schema.ReadContextFu
 
 		return diag.Diagnostics{}
 	}
-}
-
-func validateDestinationDefinition(cm configs.ConfigMeta, destination *client.Destination, id string, importing bool) error {
-	if destination != nil && destination.Type == cm.APIType && destination.Version == int64(cm.Version) {
-		return nil
-	}
-	// Some older Zendesk v1 records have no version. Allow refresh for existing
-	// v1 state, but never infer a version when importing or reading v2.
-	if !importing && cm.APIType == "ZENDESK" && cm.Version == 1 &&
-		destination != nil && destination.Type == cm.APIType && destination.Version == 0 {
-		return nil
-	}
-
-	actualType, actualVersion := "", int64(0)
-	if destination != nil {
-		actualType, actualVersion = destination.Type, destination.Version
-	}
-	return fmt.Errorf("destination %q has definition (%q, %d), expected (%q, %d); use the matching destination resource and migrate state with terraform state rm and terraform import", id, actualType, actualVersion, cm.APIType, cm.Version)
 }
 
 func resourceDestinationUpdate(cm configs.ConfigMeta) schema.UpdateContextFunc {
@@ -218,7 +200,7 @@ func resourceDestinationDelete(cm configs.ConfigMeta) schema.DeleteContextFunc {
 
 func resourceDestinationImportState(cm configs.ConfigMeta) schema.StateContextFunc {
 	return func(ctx context.Context, d *schema.ResourceData, m interface{}) ([]*schema.ResourceData, error) {
-		diagnostics := readDestination(cm, true)(ctx, d, m)
+		diagnostics := resourceDestinationRead(cm)(ctx, d, m)
 		if diagnostics.HasError() {
 			for _, diagnostic := range diagnostics {
 				if diagnostic.Severity == diag.Error {
