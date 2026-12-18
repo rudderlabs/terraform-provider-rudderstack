@@ -1,9 +1,12 @@
 package destinations
 
 import (
-	"github.com/hashicorp/go-cty/cty"
+	"fmt"
+
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
 )
@@ -32,10 +35,10 @@ func init() {
 		c.ArrayWithObjects("queryParams", "query_params", map[string]interface{}{"to": "to", "from": "from"}),
 		c.ArrayWithObjects("pathParams", "path_params", map[string]interface{}{"path": "path"}),
 		c.Simple("maxBatchSize", "max_batch_size", c.SkipZeroValue),
-		c.ArrayWithObjects("eventOverrides", "event_overrides", map[string]interface{}{
+		withoutEmptyOverrideStrings(c.ArrayWithObjects("eventOverrides", "event_overrides", map[string]interface{}{
 			"name": "name", "events": "events", "pathParams": "path_params", "queryParams": "query_params",
 			"requestBodyTemplate": "request_body_template", "maxBatchSize": "max_batch_size",
-		}),
+		})),
 	}
 
 	destinationSchema := map[string]*schema.Schema{
@@ -134,38 +137,27 @@ func httpV2PathParamsList() *schema.Schema {
 	}
 }
 
-// HTTPV2OverrideConfig removes SDK-injected zero values for omitted override fields.
-// In particular, an explicitly empty parameter list clears inherited parameters,
-// whereas an omitted list must not be sent to the API.
-//
-// Only Create and Update call it. With ignore_changes the plan can hold override
-// groups that the raw config lacks; those pass through as planned.
-func HTTPV2OverrideConfig(config map[string]interface{}, raw cty.Value) map[string]interface{} {
-	overrides := raw.GetAttr("config").Index(cty.NumberIntVal(0)).GetAttr("event_overrides")
-	var rawGroups []cty.Value
-	if overrides.IsKnown() && !overrides.IsNull() {
-		rawGroups = overrides.AsValueSlice()
-	}
-	groups := config["event_overrides"].([]interface{})
-	result := make(map[string]interface{}, len(config))
-	for key, value := range config {
-		result[key] = value
-	}
-	clean := make([]interface{}, len(groups))
-	for i, group := range groups {
-		if i >= len(rawGroups) {
-			clean[i] = group
-			continue
+// withoutEmptyOverrideStrings drops "" fields from each override: the SDK sets an
+// omitted optional string to "", which the API rejects, while an absent one inherits.
+func withoutEmptyOverrideStrings(p c.ConfigProperty) c.ConfigProperty {
+	from := p.FromStateFunc
+	p.FromStateFunc = func(config, state string) (string, error) {
+		result, err := from(config, state)
+		if err != nil {
+			return result, err
 		}
-		fields := make(map[string]interface{}, len(group.(map[string]interface{})))
-		rawGroup := rawGroups[i]
-		for key, value := range group.(map[string]interface{}) {
-			if !rawGroup.GetAttr(key).IsNull() {
-				fields[key] = value
+		for i, override := range gjson.Get(result, "eventOverrides").Array() {
+			override.ForEach(func(key, value gjson.Result) bool {
+				if value.Type == gjson.String && value.Str == "" {
+					result, err = sjson.Delete(result, fmt.Sprintf("eventOverrides.%d.%s", i, key.Str))
+				}
+				return err == nil
+			})
+			if err != nil {
+				return result, err
 			}
 		}
-		clean[i] = fields
+		return result, nil
 	}
-	result["event_overrides"] = clean
-	return result
+	return p
 }
