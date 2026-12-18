@@ -102,7 +102,7 @@ func GenerateImportScript(
 		// Skip unsupported destination-specific flows — these are skipped in
 		// the HCL generator too, so we mustn't emit an import line for a
 		// resource that doesn't exist.
-		if len(cnxn.DestinationConfig) > 0 && destinationTerraformTypes[cnxn.DestinationID] != "customerio_audience" {
+		if len(cnxn.DestinationConfig) > 0 && !isCustomerIOAudience(destinationTerraformTypes[cnxn.DestinationID]) {
 			continue
 		}
 		// customerio_audience destinations always import into the typed
@@ -110,7 +110,7 @@ func GenerateImportScript(
 		// when destinationConfig is missing or undecodable so the import
 		// script never diverges from the HCL generator (the typed resource
 		// schema requires audience_id, so HCL without it would be invalid).
-		if destinationTerraformTypes[cnxn.DestinationID] == "customerio_audience" {
+		if isCustomerIOAudience(destinationTerraformTypes[cnxn.DestinationID]) {
 			if len(cnxn.DestinationConfig) == 0 {
 				continue
 			}
@@ -125,6 +125,14 @@ func GenerateImportScript(
 
 	script := strings.Join(lines, "\n")
 	return []byte(script), nil
+}
+
+// isCustomerIOAudience reports whether a Terraform destination type is a
+// Customer.io Audience destination. Versions 1 and 2 share the API type but
+// register under separate Terraform types, and both link to the typed RETL
+// connection resource.
+func isCustomerIOAudience(terraformType string) bool {
+	return terraformType == "customerio_audience" || terraformType == "customerio_audience_v2"
 }
 
 // Generate HCL script from a given set of API sources, destinations and connections.
@@ -229,7 +237,7 @@ func GenerateTerraform(
 		// generator currently emits as a typed resource. Any other destination
 		// with a non-empty destinationConfig is a VDM-next flow we don't
 		// support — skip rather than emit a connection we can't represent.
-		if len(cnxn.DestinationConfig) > 0 && dst.terraformType != "customerio_audience" {
+		if len(cnxn.DestinationConfig) > 0 && !isCustomerIOAudience(dst.terraformType) {
 			logger.Printf("skipping RETL connection '%s': destination-specific flow for '%s' is not supported", cnxn.ID, dst.terraformType)
 			continue
 		}
@@ -238,7 +246,7 @@ func GenerateTerraform(
 		// can't roundtrip on import, and emitting the generic resource for a
 		// typed destination would diverge from the import script. Hard-skip
 		// in both these cases so the two outputs stay aligned.
-		if dst.terraformType == "customerio_audience" {
+		if isCustomerIOAudience(dst.terraformType) {
 			if len(cnxn.DestinationConfig) == 0 {
 				logger.Printf("skipping RETL connection '%s': customerio_audience destination without destinationConfig (audience_id required)", cnxn.ID)
 				continue
@@ -764,7 +772,7 @@ func generateRetlConnection(c retl.RETLConnection, src *retlSourceEntry, dst *de
 	}()
 
 	resourceType := "rudderstack_retl_connection"
-	if dst.terraformType == "customerio_audience" {
+	if isCustomerIOAudience(dst.terraformType) {
 		resourceType = "rudderstack_retl_connection_customerio_audience"
 	}
 	block = hclwrite.NewBlock("resource", []string{resourceType, retlConnectionName(c)})
@@ -802,7 +810,7 @@ func generateRetlConnection(c retl.RETLConnection, src *retlSourceEntry, dst *de
 	// Generic resource: event / constants / cursor_column / object apply.
 	// Typed customerio_audience resource: audience_id is the only flow-specific
 	// field; the rest don't apply.
-	if dst.terraformType == "customerio_audience" {
+	if isCustomerIOAudience(dst.terraformType) {
 		if len(c.DestinationConfig) > 0 {
 			id, err := decodeCustomerIOAudienceID(c.DestinationConfig)
 			if err != nil {
