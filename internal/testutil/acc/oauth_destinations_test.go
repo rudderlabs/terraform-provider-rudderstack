@@ -62,6 +62,18 @@ func TestSelectOAuthAccountNoMatch(t *testing.T) {
 	}
 }
 
+func TestZendeskV2AccountTypeLookup(t *testing.T) {
+	accounts := []client.Account{
+		newAccount("resource-key", "zendesk_v2", "destination", nil),
+		newAccount("wrong-category", "zendesk", "source", nil),
+		newAccount("zendesk-account", "zendesk", "destination", nil),
+	}
+	selected, count := selectOAuthAccount(accounts, "zendesk")
+	if count != 1 || selected.ID != "zendesk-account" {
+		t.Fatalf("selected account = %q (matches %d), want zendesk-account", selected.ID, count)
+	}
+}
+
 func TestSubstituteAccountIDCopiesAllConfigFields(t *testing.T) {
 	original := []configs.TestConfig{{
 		TerraformCreate: oauthAccountIDPlaceholder,

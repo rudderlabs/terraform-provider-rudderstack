@@ -20,14 +20,20 @@ const oauthAccountIDPlaceholder = "__ACCOUNT_ID__"
 // Plan-only runs retain the placeholder and make no account API calls.
 func AccAssertOAuthDestination(t *testing.T, destination string, testConfigs []configs.TestConfig) {
 	t.Helper()
+	AccAssertOAuthDestinationWithAccountType(t, destination, destination, testConfigs)
+}
+
+// AccAssertOAuthDestinationWithAccountType handles resource keys whose OAuth
+// account definition type differs (for example zendesk_v2 uses zendesk).
+func AccAssertOAuthDestinationWithAccountType(t *testing.T, destination, accountType string, testConfigs []configs.TestConfig) {
+	t.Helper()
 	if os.Getenv(resource.EnvTfAcc) == "" || PlanOnly() {
-		// Delegate so the SDK retains its normal TF_ACC-unset skip and plan-only behavior.
 		AccAssertDestination(t, destination, testConfigs)
 		return
 	}
 
 	TestAccPreCheck(t)
-	accountID := resolveOAuthAccountID(t, destination)
+	accountID := resolveOAuthAccountID(t, accountType)
 	AccAssertDestination(t, destination, substituteAccountID(testConfigs, accountID))
 }
 
