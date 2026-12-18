@@ -1,12 +1,10 @@
 package destinations
 
 import (
-	"fmt"
-
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
-	"github.com/tidwall/gjson"
-	"github.com/tidwall/sjson"
+	"maps"
 
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
 )
@@ -35,10 +33,10 @@ func init() {
 		c.ArrayWithObjects("queryParams", "query_params", map[string]interface{}{"to": "to", "from": "from"}),
 		c.ArrayWithObjects("pathParams", "path_params", map[string]interface{}{"path": "path"}),
 		c.Simple("maxBatchSize", "max_batch_size", c.SkipZeroValue),
-		withoutEmptyOverrideStrings(c.ArrayWithObjects("eventOverrides", "event_overrides", map[string]interface{}{
+		c.ArrayWithObjects("eventOverrides", "event_overrides", map[string]interface{}{
 			"name": "name", "events": "events", "pathParams": "path_params", "queryParams": "query_params",
 			"requestBodyTemplate": "request_body_template", "maxBatchSize": "max_batch_size",
-		})),
+		}),
 	}
 
 	destinationSchema := map[string]*schema.Schema{
@@ -137,27 +135,33 @@ func httpV2PathParamsList() *schema.Schema {
 	}
 }
 
-// withoutEmptyOverrideStrings drops "" fields from each override: the SDK sets an
-// omitted optional string to "", which the API rejects, while an absent one inherits.
-func withoutEmptyOverrideStrings(p c.ConfigProperty) c.ConfigProperty {
-	from := p.FromStateFunc
-	p.FromStateFunc = func(config, state string) (string, error) {
-		result, err := from(config, state)
-		if err != nil {
-			return result, err
-		}
-		for i, override := range gjson.Get(result, "eventOverrides").Array() {
-			override.ForEach(func(key, value gjson.Result) bool {
-				if value.Type == gjson.String && value.Str == "" {
-					result, err = sjson.Delete(result, fmt.Sprintf("eventOverrides.%d.%s", i, key.Str))
-				}
-				return err == nil
-			})
-			if err != nil {
-				return result, err
+// HTTPV2OverrideConfig removes SDK-injected zero values for omitted override fields.
+// In particular, an explicitly empty parameter list clears inherited parameters,
+// whereas an omitted list must not be sent to the API.
+//
+// Only Create and Update call it. With ignore_changes the plan can hold override
+// groups, or values from state, that the raw config lacks; those pass through as
+// planned, except "" strings: the validators reject an explicit "", so "" always
+// means omitted and the API rejects it.
+func HTTPV2OverrideConfig(config map[string]interface{}, raw cty.Value) map[string]interface{} {
+	overrides := raw.GetAttr("config").Index(cty.NumberIntVal(0)).GetAttr("event_overrides")
+	var rawGroups []cty.Value
+	if overrides.IsKnown() && !overrides.IsNull() {
+		rawGroups = overrides.AsValueSlice()
+	}
+	groups := config["event_overrides"].([]interface{})
+	result := maps.Clone(config)
+	clean := make([]interface{}, len(groups))
+	for i, group := range groups {
+		fields := make(map[string]interface{}, len(group.(map[string]interface{})))
+		for key, value := range group.(map[string]interface{}) {
+			omitted := i < len(rawGroups) && rawGroups[i].GetAttr(key).IsNull() && c.SkipZeroValue(value)
+			if value != "" && !omitted {
+				fields[key] = value
 			}
 		}
-		return result, nil
+		clean[i] = fields
 	}
-	return p
+	result["event_overrides"] = clean
+	return result
 }
