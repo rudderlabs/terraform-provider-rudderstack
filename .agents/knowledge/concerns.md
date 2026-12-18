@@ -83,4 +83,4 @@
 
 ## INT-7840 — HTTP v2 override block normalization
 
-- An omitted override `query_params`/`path_params` is sent as `[]`, which upstream reads as "clear inherited" rather than "inherit"; omitted `request_body_template`/`max_batch_size` are sent as `""`. SDKv2 state has no null, and shared code must not branch on a destination, so the provider can't tell omitted from empty. Fixing it needs a different Terraform representation (e.g. an explicit `inherit_*`/`clear_*` flag) or the plugin framework.
+- An omitted override `query_params`/`path_params` is sent as `[]`, which upstream reads as "clear inherited" rather than "inherit". (Omitted override strings are dropped, not sent as `""`, which the API rejects.) SDKv2 state has no null, and shared code must not branch on a destination, so the provider can't tell omitted from empty. Fixing it needs a different Terraform representation (e.g. an explicit `inherit_*`/`clear_*` flag) or the plugin framework.

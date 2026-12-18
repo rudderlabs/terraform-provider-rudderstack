@@ -72,8 +72,8 @@ var httpV2TestConfigs = []c.TestConfig{{
 		"queryParams":[{"to":"region","from":"west"}],
 		"headers":[{"to":"x-origin","from":"rudderstack"}],
 		"eventOverrides":[
-			{"name":"orders","events":["Order Placed"],"requestBodyTemplate":"{'order': $$.events}","pathParams":[],"queryParams":[],"maxBatchSize":""},
-			{"name":"users","events":["User Created"],"pathParams":[{"path":"users"}],"queryParams":[{"to":"source","from":"web"}],"maxBatchSize":"5","requestBodyTemplate":""}
+			{"name":"orders","events":["Order Placed"],"requestBodyTemplate":"{'order': $$.events}","pathParams":[],"queryParams":[]},
+			{"name":"users","events":["User Created"],"pathParams":[{"path":"users"}],"queryParams":[{"to":"source","from":"web"}],"maxBatchSize":"5"}
 		],
 		"connectionMode":{"web":"cloud"},
 		"consentManagement":{"web":[{"provider":"custom","resolutionStrategy":"and","consents":[{"consent":"marketing"}]}]}

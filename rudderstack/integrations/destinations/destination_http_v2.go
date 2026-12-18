@@ -1,8 +1,12 @@
 package destinations
 
 import (
+	"fmt"
+
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
 )
@@ -31,10 +35,10 @@ func init() {
 		c.ArrayWithObjects("queryParams", "query_params", map[string]interface{}{"to": "to", "from": "from"}),
 		c.ArrayWithObjects("pathParams", "path_params", map[string]interface{}{"path": "path"}),
 		c.Simple("maxBatchSize", "max_batch_size", c.SkipZeroValue),
-		c.ArrayWithObjects("eventOverrides", "event_overrides", map[string]interface{}{
+		withoutEmptyOverrideStrings(c.ArrayWithObjects("eventOverrides", "event_overrides", map[string]interface{}{
 			"name": "name", "events": "events", "pathParams": "path_params", "queryParams": "query_params",
 			"requestBodyTemplate": "request_body_template", "maxBatchSize": "max_batch_size",
-		}),
+		})),
 	}
 
 	destinationSchema := map[string]*schema.Schema{
@@ -131,4 +135,29 @@ func httpV2PathParamsList() *schema.Schema {
 	return &schema.Schema{Type: schema.TypeList, Optional: true, ConfigMode: schema.SchemaConfigModeAttr, Description: "Ordered path segments; each item requires `path`.",
 		Elem: &schema.Resource{Schema: map[string]*schema.Schema{"path": {Type: schema.TypeString, Required: true}}},
 	}
+}
+
+// withoutEmptyOverrideStrings drops "" fields from each override: the SDK sets an
+// omitted optional string to "", which the API rejects, while an absent one inherits.
+func withoutEmptyOverrideStrings(p c.ConfigProperty) c.ConfigProperty {
+	from := p.FromStateFunc
+	p.FromStateFunc = func(config, state string) (string, error) {
+		result, err := from(config, state)
+		if err != nil {
+			return result, err
+		}
+		for i, override := range gjson.Get(result, "eventOverrides").Array() {
+			override.ForEach(func(key, value gjson.Result) bool {
+				if value.Type == gjson.String && value.Str == "" {
+					result, err = sjson.Delete(result, fmt.Sprintf("eventOverrides.%d.%s", i, key.Str))
+				}
+				return err == nil
+			})
+			if err != nil {
+				return result, err
+			}
+		}
+		return result, nil
+	}
+	return p
 }
