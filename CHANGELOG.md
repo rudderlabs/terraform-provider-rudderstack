@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.2.1](https://github.com/rudderlabs/terraform-provider-rudderstack/compare/v5.2.0...v5.2.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* keep omitted HTTP v2 override params inheriting ([#374](https://github.com/rudderlabs/terraform-provider-rudderstack/issues/374)) ([cfba630](https://github.com/rudderlabs/terraform-provider-rudderstack/commit/cfba63063aed754452017fd0ea4452174bf5b7ef))
+
 ## [5.2.0](https://github.com/rudderlabs/terraform-provider-rudderstack/compare/v5.1.0...v5.2.0) (2026-12-18)
 
 
