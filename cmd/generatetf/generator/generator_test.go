@@ -717,6 +717,40 @@ func TestGeneratorImportScript_RETL(t *testing.T) {
 	assert.Equal(t, expected, string(data))
 }
 
+// A version 2 Customer.io Audience destination shares the API type with
+// version 1, so its audience connection must still use the typed resource.
+func TestGeneratorRETL_CustomerioAudienceV2(t *testing.T) {
+	retlSources, retlConnections := retlFixtures()
+	var cio []retl.RETLConnection
+	for _, c := range retlConnections {
+		if c.ID == "cnxn-cio-1" {
+			cio = append(cio, c)
+		}
+	}
+	require.Len(t, cio, 1)
+
+	esSources, _ := retlEventStreamingFixtures()
+	destinations := []client.Destination{{
+		ID:      "id-cio-audience",
+		Name:    "name-cio-audience",
+		Type:    "CUSTOMERIO_AUDIENCE",
+		Version: 2,
+		Config:  json.RawMessage(`{"rudderAccountId":"acc-1"}`),
+	}}
+
+	hcl, err := generator.GenerateTerraform(esSources, destinations, nil, retlSources, cio)
+	require.NoError(t, err)
+	output := string(hcl)
+	assert.Contains(t, output, `resource "rudderstack_destination_customerio_audience_v2" "dst_id-cio-audience"`)
+	assert.Contains(t, output, `resource "rudderstack_retl_connection_customerio_audience" "retl_cnxn_cnxn-cio-1"`)
+	assert.Contains(t, output, `destination_id = rudderstack_destination_customerio_audience_v2.dst_id-cio-audience.id`)
+	assert.Contains(t, output, `audience_id = 42`)
+
+	script, err := generator.GenerateImportScript(esSources, destinations, nil, retlSources, cio)
+	require.NoError(t, err)
+	assert.Contains(t, string(script), `terraform import "rudderstack_retl_connection_customerio_audience.retl_cnxn_cnxn-cio-1" "cnxn-cio-1"`)
+}
+
 // TestGeneratorTerraform_RETL_NilSourceConfig verifies that a RETL source with
 // a nil Config (API returned null/empty config payload) is filtered out of
 // both the HCL output AND the import script — preventing drift between the

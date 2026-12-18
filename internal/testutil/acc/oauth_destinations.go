@@ -20,6 +20,14 @@ const oauthAccountIDPlaceholder = "__ACCOUNT_ID__"
 // Plan-only runs retain the placeholder and make no account API calls.
 func AccAssertOAuthDestination(t *testing.T, destination string, testConfigs []configs.TestConfig) {
 	t.Helper()
+	AccAssertAccountDestination(t, destination, destination, testConfigs)
+}
+
+// AccAssertAccountDestination is AccAssertOAuthDestination for a destination whose registry key
+// differs from the type of the account it links, for example a versioned resource
+// ("customerio_audience_v2" links a "customerio_audience" account).
+func AccAssertAccountDestination(t *testing.T, destination, accountType string, testConfigs []configs.TestConfig) {
+	t.Helper()
 	if os.Getenv(resource.EnvTfAcc) == "" || PlanOnly() {
 		// Delegate so the SDK retains its normal TF_ACC-unset skip and plan-only behavior.
 		AccAssertDestination(t, destination, testConfigs)
@@ -27,7 +35,7 @@ func AccAssertOAuthDestination(t *testing.T, destination string, testConfigs []c
 	}
 
 	TestAccPreCheck(t)
-	accountID := resolveOAuthAccountID(t, destination)
+	accountID := resolveOAuthAccountID(t, accountType)
 	AccAssertDestination(t, destination, substituteAccountID(testConfigs, accountID))
 }
 
@@ -49,10 +57,10 @@ func resolveOAuthAccountID(t *testing.T, destination string) string {
 
 	account, matchCount := selectOAuthAccount(accounts, destination)
 	if matchCount == 0 {
-		t.Fatalf("no OAuth account found for type %q (category \"destination\") in the test workspace:\nconnect a %s account in the workspace that RUDDERSTACK_ACCESS_TOKEN belongs to,\nor run with TF_ACC_PLAN_ONLY=1 to validate the plan only", destination, destination)
+		t.Fatalf("no account found for definition type %q (category \"destination\") in the test workspace:\ncreate a %s account in the workspace that RUDDERSTACK_ACCESS_TOKEN belongs to,\nor run with TF_ACC_PLAN_ONLY=1 to validate the plan only", destination, destination)
 	}
 	if strings.TrimSpace(account.ID) == "" {
-		t.Fatalf("failed to resolve OAuth account ID for type %q (category \"destination\"): matched account has an empty ID", destination)
+		t.Fatalf("failed to resolve account ID for type %q (category \"destination\"): matched account has an empty ID", destination)
 	}
 
 	if matchCount > 1 {
