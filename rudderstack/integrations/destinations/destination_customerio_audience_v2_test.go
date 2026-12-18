@@ -6,6 +6,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/stretchr/testify/assert"
 
+	acc "github.com/rudderlabs/terraform-provider-rudderstack/internal/testutil/acc"
 	cmt "github.com/rudderlabs/terraform-provider-rudderstack/internal/testutil/cm"
 	"github.com/rudderlabs/terraform-provider-rudderstack/rudderstack"
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
@@ -14,19 +15,19 @@ import (
 var customerioAudienceV2TestConfigs = []c.TestConfig{
 	{
 		TerraformCreate: `
-				rudder_account_id = "account-id-1"
+				rudder_account_id = "__ACCOUNT_ID__"
 			`,
 		APICreate: `{
-				"rudderAccountId": "account-id-1"
+				"rudderAccountId": "__ACCOUNT_ID__"
 			}`,
 		TerraformUpdate: `
-				rudder_account_id = "account-id-2"
+				rudder_account_id = "__ACCOUNT_ID__"
 				connection_mode {
 					warehouse = "cloud"
 				}
 			`,
 		APIUpdate: `{
-				"rudderAccountId": "account-id-2",
+				"rudderAccountId": "__ACCOUNT_ID__",
 				"connectionMode": {
 					"warehouse": "cloud"
 				}
@@ -38,8 +39,13 @@ func TestDestinationResourceCustomerioAudienceV2(t *testing.T) {
 	cmt.AssertDestination(t, "customerio_audience_v2", customerioAudienceV2TestConfigs)
 }
 
-// There is no acceptance test: the resource needs an existing Customer.io account,
-// and AccAssertDestination would send a made-up account id to a live server.
+// The acceptance run swaps __ACCOUNT_ID__ for the oldest "customerio_audience" destination account in
+// the test workspace, so no made-up id reaches the server. The account holds the credentials, which
+// this repo cannot create (it only has a BigQuery account resource). It fails when no such account
+// exists; plan-only runs keep the placeholder and call no API.
+func TestAccDestinationCustomerioAudienceV2(t *testing.T) {
+	acc.AccAssertAccountDestination(t, "customerio_audience_v2", "customerio_audience", customerioAudienceV2TestConfigs)
+}
 
 func TestCustomerioAudienceV2ConfigValidation(t *testing.T) {
 	r := rudderstack.New().ResourcesMap["rudderstack_destination_customerio_audience_v2"]

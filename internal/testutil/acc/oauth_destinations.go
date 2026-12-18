@@ -20,6 +20,14 @@ const oauthAccountIDPlaceholder = "__ACCOUNT_ID__"
 // Plan-only runs retain the placeholder and make no account API calls.
 func AccAssertOAuthDestination(t *testing.T, destination string, testConfigs []configs.TestConfig) {
 	t.Helper()
+	AccAssertAccountDestination(t, destination, destination, testConfigs)
+}
+
+// AccAssertAccountDestination is AccAssertOAuthDestination for a destination whose registry key
+// differs from the type of the account it links, for example a versioned resource
+// ("customerio_audience_v2" links a "customerio_audience" account).
+func AccAssertAccountDestination(t *testing.T, destination, accountType string, testConfigs []configs.TestConfig) {
+	t.Helper()
 	if os.Getenv(resource.EnvTfAcc) == "" || PlanOnly() {
 		// Delegate so the SDK retains its normal TF_ACC-unset skip and plan-only behavior.
 		AccAssertDestination(t, destination, testConfigs)
@@ -27,7 +35,7 @@ func AccAssertOAuthDestination(t *testing.T, destination string, testConfigs []c
 	}
 
 	TestAccPreCheck(t)
-	accountID := resolveOAuthAccountID(t, destination)
+	accountID := resolveOAuthAccountID(t, accountType)
 	AccAssertDestination(t, destination, substituteAccountID(testConfigs, accountID))
 }
 
