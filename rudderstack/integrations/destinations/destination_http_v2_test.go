@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -12,7 +11,6 @@ import (
 	acc "github.com/rudderlabs/terraform-provider-rudderstack/internal/testutil/acc"
 	cmt "github.com/rudderlabs/terraform-provider-rudderstack/internal/testutil/cm"
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
-	"github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/integrations/destinations"
 )
 
 var httpV2TestConfigs = []c.TestConfig{{
@@ -74,8 +72,8 @@ var httpV2TestConfigs = []c.TestConfig{{
 		"queryParams":[{"to":"region","from":"west"}],
 		"headers":[{"to":"x-origin","from":"rudderstack"}],
 		"eventOverrides":[
-			{"name":"orders","events":["Order Placed"],"requestBodyTemplate":"{'order': $$.events}"},
-			{"name":"users","events":["User Created"],"pathParams":[{"path":"users"}],"queryParams":[{"to":"source","from":"web"}],"maxBatchSize":"5"}
+			{"name":"orders","events":["Order Placed"],"requestBodyTemplate":"{'order': $$.events}","pathParams":[],"queryParams":[],"maxBatchSize":""},
+			{"name":"users","events":["User Created"],"pathParams":[{"path":"users"}],"queryParams":[{"to":"source","from":"web"}],"maxBatchSize":"5","requestBodyTemplate":""}
 		],
 		"connectionMode":{"web":"cloud"},
 		"consentManagement":{"web":[{"provider":"custom","resolutionStrategy":"and","consents":[{"consent":"marketing"}]}]}
@@ -134,28 +132,4 @@ func TestHTTPV2OverridePresenceAndClearing(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, api, rebuilt)
 
-	// The SDK fills in absent optional block fields as zero values. Use raw HCL
-	// presence so an omitted list stays absent while an empty list clears it.
-	config := map[string]interface{}{"event_overrides": []interface{}{map[string]interface{}{
-		"name": "clear", "events": []interface{}{"Order Placed"},
-		"path_params": []interface{}{}, "query_params": []interface{}{},
-		"request_body_template": "", "max_batch_size": "",
-	}, map[string]interface{}{"name": "kept", "events": []interface{}{"User Created"}, "request_body_template": "{}"}}}
-	rawGroup := cty.ObjectVal(map[string]cty.Value{
-		"name": cty.StringVal("clear"), "events": cty.ListVal([]cty.Value{cty.StringVal("Order Placed")}),
-		"path_params": cty.ListValEmpty(cty.String), "query_params": cty.NullVal(cty.List(cty.String)),
-		"request_body_template": cty.NullVal(cty.String), "max_batch_size": cty.NullVal(cty.String),
-	})
-	raw := cty.ObjectVal(map[string]cty.Value{"config": cty.ListVal([]cty.Value{cty.ObjectVal(map[string]cty.Value{"event_overrides": cty.ListVal([]cty.Value{rawGroup})})})})
-	clean := destinations.HTTPV2OverrideConfig(config, raw)
-	group := clean["event_overrides"].([]interface{})[0].(map[string]interface{})
-	assert.Contains(t, group, "path_params")
-	assert.NotContains(t, group, "query_params")
-	assert.NotContains(t, group, "request_body_template")
-
-	// Groups with no raw counterpart (ignore_changes) pass through as planned.
-	kept := config["event_overrides"].([]interface{})[1]
-	assert.Equal(t, kept, clean["event_overrides"].([]interface{})[1])
-	raw = cty.ObjectVal(map[string]cty.Value{"config": cty.ListVal([]cty.Value{cty.ObjectVal(map[string]cty.Value{"event_overrides": cty.NullVal(cty.List(rawGroup.Type()))})})})
-	assert.Equal(t, kept, destinations.HTTPV2OverrideConfig(config, raw)["event_overrides"].([]interface{})[1])
 }

@@ -1,7 +1,6 @@
 package destinations
 
 import (
-	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 
@@ -132,40 +131,4 @@ func httpV2PathParamsList() *schema.Schema {
 	return &schema.Schema{Type: schema.TypeList, Optional: true, ConfigMode: schema.SchemaConfigModeAttr, Description: "Ordered path segments; each item requires `path`.",
 		Elem: &schema.Resource{Schema: map[string]*schema.Schema{"path": {Type: schema.TypeString, Required: true}}},
 	}
-}
-
-// HTTPV2OverrideConfig removes SDK-injected zero values for omitted override fields.
-// In particular, an explicitly empty parameter list clears inherited parameters,
-// whereas an omitted list must not be sent to the API.
-//
-// Only Create and Update call it. With ignore_changes the plan can hold override
-// groups that the raw config lacks; those pass through as planned.
-func HTTPV2OverrideConfig(config map[string]interface{}, raw cty.Value) map[string]interface{} {
-	overrides := raw.GetAttr("config").Index(cty.NumberIntVal(0)).GetAttr("event_overrides")
-	var rawGroups []cty.Value
-	if overrides.IsKnown() && !overrides.IsNull() {
-		rawGroups = overrides.AsValueSlice()
-	}
-	groups := config["event_overrides"].([]interface{})
-	result := make(map[string]interface{}, len(config))
-	for key, value := range config {
-		result[key] = value
-	}
-	clean := make([]interface{}, len(groups))
-	for i, group := range groups {
-		if i >= len(rawGroups) {
-			clean[i] = group
-			continue
-		}
-		fields := make(map[string]interface{}, len(group.(map[string]interface{})))
-		rawGroup := rawGroups[i]
-		for key, value := range group.(map[string]interface{}) {
-			if !rawGroup.GetAttr(key).IsNull() {
-				fields[key] = value
-			}
-		}
-		clean[i] = fields
-	}
-	result["event_overrides"] = clean
-	return result
 }

@@ -221,12 +221,6 @@ func populateDestinationFromState(cm configs.ConfigMeta, destination *client.Des
 	destination.IsEnabled = d.Get("enabled").(bool)
 
 	if c := d.Get("config.0"); c != nil {
-		// The one documented destination exception (spec §13): HTTP v2 override lists
-		// mean "clear inherited" when explicitly empty and "inherit" when omitted, which
-		// only the raw config can tell apart.
-		if cm.APIType == "HTTP" && cm.Version == 2 {
-			c = destinations.HTTPV2OverrideConfig(c.(map[string]interface{}), d.GetRawConfig())
-		}
 		state, err := json.Marshal(c)
 		if err != nil {
 			return err
