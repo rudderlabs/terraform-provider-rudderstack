@@ -1,12 +1,11 @@
 package destinations
 
 import (
-	"fmt"
+	"maps"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
-	"github.com/tidwall/gjson"
-	"github.com/tidwall/sjson"
 
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
 )
@@ -35,10 +34,10 @@ func init() {
 		c.ArrayWithObjects("queryParams", "query_params", map[string]interface{}{"to": "to", "from": "from"}),
 		c.ArrayWithObjects("pathParams", "path_params", map[string]interface{}{"path": "path"}),
 		c.Simple("maxBatchSize", "max_batch_size", c.SkipZeroValue),
-		withoutEmptyOverrideStrings(c.ArrayWithObjects("eventOverrides", "event_overrides", map[string]interface{}{
+		c.ArrayWithObjects("eventOverrides", "event_overrides", map[string]interface{}{
 			"name": "name", "events": "events", "pathParams": "path_params", "queryParams": "query_params",
 			"requestBodyTemplate": "request_body_template", "maxBatchSize": "max_batch_size",
-		})),
+		}),
 	}
 
 	destinationSchema := map[string]*schema.Schema{
@@ -78,7 +77,7 @@ func init() {
 		},
 		"headers":      httpV2KeyValueList("Custom HTTP headers; each item requires both `to` and `from`. Values are stored in plain text in Terraform state and returned by the API; put credentials on the referenced account instead.", true),
 		"query_params": httpV2KeyValueList("Ordered query parameters; each item requires both `to` and `from`.", false),
-		"path_params":  httpV2PathParamsList(),
+		"path_params":  httpV2PathParamsList("Ordered path segments; each item requires `path`."),
 		"max_batch_size": {
 			Type: schema.TypeString, Optional: true,
 			Description:      "Batch size (1-5000), required for JSON and XML.",
@@ -90,8 +89,8 @@ func init() {
 			Elem: &schema.Resource{Schema: map[string]*schema.Schema{
 				"name":                  {Type: schema.TypeString, Required: true, ValidateFunc: validation.All(validation.StringIsNotWhiteSpace, validation.StringLenBetween(1, 100))},
 				"events":                {Type: schema.TypeList, Required: true, MinItems: 1, MaxItems: 100, Elem: &schema.Schema{Type: schema.TypeString, ValidateFunc: validation.StringIsNotWhiteSpace}},
-				"path_params":           httpV2PathParamsList(),
-				"query_params":          httpV2KeyValueList("Override query parameters; each item requires both `to` and `from`.", false),
+				"path_params":           httpV2PathParamsList("Override path segments; each item requires `path`. Omit to inherit the destination's list; set `[]` to send none. Terraform plans no change when you switch between the two, so the switch is applied with your next other change to this destination."),
+				"query_params":          httpV2KeyValueList("Override query parameters; each item requires both `to` and `from`. Omit to inherit the destination's list; set `[]` to send none. Terraform plans no change when you switch between the two, so the switch is applied with your next other change to this destination.", false),
 				"request_body_template": {Type: schema.TypeString, Optional: true, ValidateDiagFunc: c.StringMatchesRegexp(`^[\s\S]+$`)},
 				"max_batch_size":        {Type: schema.TypeString, Optional: true, ValidateDiagFunc: c.StringMatchesRegexp(`^([1-9][0-9]{0,2}|[1-4][0-9]{3}|5000)$`)},
 			}},
@@ -131,33 +130,40 @@ func httpV2KeyValueList(description string, header bool) *schema.Schema {
 	}
 }
 
-func httpV2PathParamsList() *schema.Schema {
-	return &schema.Schema{Type: schema.TypeList, Optional: true, ConfigMode: schema.SchemaConfigModeAttr, Description: "Ordered path segments; each item requires `path`.",
+func httpV2PathParamsList(description string) *schema.Schema {
+	return &schema.Schema{Type: schema.TypeList, Optional: true, ConfigMode: schema.SchemaConfigModeAttr, Description: description,
 		Elem: &schema.Resource{Schema: map[string]*schema.Schema{"path": {Type: schema.TypeString, Required: true}}},
 	}
 }
 
-// withoutEmptyOverrideStrings drops "" fields from each override: the SDK sets an
-// omitted optional string to "", which the API rejects, while an absent one inherits.
-func withoutEmptyOverrideStrings(p c.ConfigProperty) c.ConfigProperty {
-	from := p.FromStateFunc
-	p.FromStateFunc = func(config, state string) (string, error) {
-		result, err := from(config, state)
-		if err != nil {
-			return result, err
-		}
-		for i, override := range gjson.Get(result, "eventOverrides").Array() {
-			override.ForEach(func(key, value gjson.Result) bool {
-				if value.Type == gjson.String && value.Str == "" {
-					result, err = sjson.Delete(result, fmt.Sprintf("eventOverrides.%d.%s", i, key.Str))
-				}
-				return err == nil
-			})
-			if err != nil {
-				return result, err
+// HTTPV2OverrideConfig removes SDK-injected zero values for omitted override fields.
+// In particular, an explicitly empty parameter list clears inherited parameters,
+// whereas an omitted list must not be sent to the API.
+//
+// Only Create and Update call it. With ignore_changes the plan can hold override
+// groups, or values from state, that the raw config lacks; those pass through as
+// planned, except "" strings: the validators reject an explicit "", so "" always
+// means omitted and the API rejects it.
+func HTTPV2OverrideConfig(config map[string]interface{}, raw cty.Value) map[string]interface{} {
+	overrides := raw.GetAttr("config").Index(cty.NumberIntVal(0)).GetAttr("event_overrides")
+	var rawGroups []cty.Value
+	if overrides.IsKnown() && !overrides.IsNull() {
+		rawGroups = overrides.AsValueSlice()
+	}
+	groups := config["event_overrides"].([]interface{})
+	result := maps.Clone(config)
+	clean := make([]interface{}, len(groups))
+	for i, group := range groups {
+		g := group.(map[string]interface{})
+		fields := make(map[string]interface{}, len(g))
+		for key, value := range g {
+			omitted := i < len(rawGroups) && rawGroups[i].GetAttr(key).IsNull() && c.SkipZeroValue(value)
+			if value != "" && !omitted {
+				fields[key] = value
 			}
 		}
-		return result, nil
+		clean[i] = fields
 	}
-	return p
+	result["event_overrides"] = clean
+	return result
 }

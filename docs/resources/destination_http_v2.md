@@ -260,8 +260,8 @@ Required:
 Optional:
 
 - `max_batch_size` (String)
-- `path_params` (List of Object) Ordered path segments; each item requires `path`. (see [below for nested schema](#nestedatt--config--event_overrides--path_params))
-- `query_params` (List of Object) Override query parameters; each item requires both `to` and `from`. (see [below for nested schema](#nestedatt--config--event_overrides--query_params))
+- `path_params` (List of Object) Override path segments; each item requires `path`. Omit to inherit the destination's list; set `[]` to send none. Terraform plans no change when you switch between the two, so the switch is applied with your next other change to this destination. (see [below for nested schema](#nestedatt--config--event_overrides--path_params))
+- `query_params` (List of Object) Override query parameters; each item requires both `to` and `from`. Omit to inherit the destination's list; set `[]` to send none. Terraform plans no change when you switch between the two, so the switch is applied with your next other change to this destination. (see [below for nested schema](#nestedatt--config--event_overrides--query_params))
 - `request_body_template` (String)
 
 <a id="nestedatt--config--event_overrides--path_params"></a>
