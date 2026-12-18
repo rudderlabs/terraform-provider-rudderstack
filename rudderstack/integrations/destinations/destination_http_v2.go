@@ -1,10 +1,11 @@
 package destinations
 
 import (
+	"maps"
+
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
-	"maps"
 
 	c "github.com/rudderlabs/terraform-provider-rudderstack/rudderstack/configs"
 )
@@ -76,7 +77,7 @@ func init() {
 		},
 		"headers":      httpV2KeyValueList("Custom HTTP headers; each item requires both `to` and `from`. Values are stored in plain text in Terraform state and returned by the API; put credentials on the referenced account instead.", true),
 		"query_params": httpV2KeyValueList("Ordered query parameters; each item requires both `to` and `from`.", false),
-		"path_params":  httpV2PathParamsList(),
+		"path_params":  httpV2PathParamsList("Ordered path segments; each item requires `path`."),
 		"max_batch_size": {
 			Type: schema.TypeString, Optional: true,
 			Description:      "Batch size (1-5000), required for JSON and XML.",
@@ -88,8 +89,8 @@ func init() {
 			Elem: &schema.Resource{Schema: map[string]*schema.Schema{
 				"name":                  {Type: schema.TypeString, Required: true, ValidateFunc: validation.All(validation.StringIsNotWhiteSpace, validation.StringLenBetween(1, 100))},
 				"events":                {Type: schema.TypeList, Required: true, MinItems: 1, MaxItems: 100, Elem: &schema.Schema{Type: schema.TypeString, ValidateFunc: validation.StringIsNotWhiteSpace}},
-				"path_params":           httpV2PathParamsList(),
-				"query_params":          httpV2KeyValueList("Override query parameters; each item requires both `to` and `from`.", false),
+				"path_params":           httpV2PathParamsList("Override path segments; each item requires `path`. Omit to inherit the destination's list; set `[]` to send none. Terraform plans no change when you switch between the two, so the switch is applied with your next other change to this destination."),
+				"query_params":          httpV2KeyValueList("Override query parameters; each item requires both `to` and `from`. Omit to inherit the destination's list; set `[]` to send none. Terraform plans no change when you switch between the two, so the switch is applied with your next other change to this destination.", false),
 				"request_body_template": {Type: schema.TypeString, Optional: true, ValidateDiagFunc: c.StringMatchesRegexp(`^[\s\S]+$`)},
 				"max_batch_size":        {Type: schema.TypeString, Optional: true, ValidateDiagFunc: c.StringMatchesRegexp(`^([1-9][0-9]{0,2}|[1-4][0-9]{3}|5000)$`)},
 			}},
@@ -129,8 +130,8 @@ func httpV2KeyValueList(description string, header bool) *schema.Schema {
 	}
 }
 
-func httpV2PathParamsList() *schema.Schema {
-	return &schema.Schema{Type: schema.TypeList, Optional: true, ConfigMode: schema.SchemaConfigModeAttr, Description: "Ordered path segments; each item requires `path`.",
+func httpV2PathParamsList(description string) *schema.Schema {
+	return &schema.Schema{Type: schema.TypeList, Optional: true, ConfigMode: schema.SchemaConfigModeAttr, Description: description,
 		Elem: &schema.Resource{Schema: map[string]*schema.Schema{"path": {Type: schema.TypeString, Required: true}}},
 	}
 }
@@ -153,8 +154,9 @@ func HTTPV2OverrideConfig(config map[string]interface{}, raw cty.Value) map[stri
 	result := maps.Clone(config)
 	clean := make([]interface{}, len(groups))
 	for i, group := range groups {
-		fields := make(map[string]interface{}, len(group.(map[string]interface{})))
-		for key, value := range group.(map[string]interface{}) {
+		g := group.(map[string]interface{})
+		fields := make(map[string]interface{}, len(g))
+		for key, value := range g {
 			omitted := i < len(rawGroups) && rawGroups[i].GetAttr(key).IsNull() && c.SkipZeroValue(value)
 			if value != "" && !omitted {
 				fields[key] = value

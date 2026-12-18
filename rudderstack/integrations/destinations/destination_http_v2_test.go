@@ -166,8 +166,9 @@ func TestHTTPV2OverridePresenceAndClearing(t *testing.T) {
 	kept := config["event_overrides"].([]interface{})[1]
 	assert.Equal(t, kept, clean["event_overrides"].([]interface{})[1])
 	raw = cty.ObjectVal(map[string]cty.Value{"config": cty.ListVal([]cty.Value{cty.ObjectVal(map[string]cty.Value{"event_overrides": cty.NullVal(cty.List(rawGroup.Type()))})})})
-	assert.Equal(t, kept, destinations.HTTPV2OverrideConfig(config, raw)["event_overrides"].([]interface{})[1])
-	group = destinations.HTTPV2OverrideConfig(config, raw)["event_overrides"].([]interface{})[0].(map[string]interface{})
+	out := destinations.HTTPV2OverrideConfig(config, raw)["event_overrides"].([]interface{})
+	assert.Equal(t, kept, out[1])
+	group = out[0].(map[string]interface{})
 	assert.NotContains(t, group, "request_body_template")
 	assert.NotContains(t, group, "max_batch_size")
 	assert.Equal(t, []interface{}{}, group["path_params"])
