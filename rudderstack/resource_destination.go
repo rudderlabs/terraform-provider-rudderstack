@@ -221,6 +221,18 @@ func populateDestinationFromState(cm configs.ConfigMeta, destination *client.Des
 	destination.IsEnabled = d.Get("enabled").(bool)
 
 	if c := d.Get("config.0"); c != nil {
+		// Temporary HTTP v2 exception (spec §13). Upstream reads an omitted override
+		// path_params/query_params as "inherit the destination's params" and [] as
+		// "send none". SDKv2 state stores both as [], so without this every omitted
+		// override list is sent as [] and silently drops the inherited params, e.g.
+		// on the first apply after importing a UI-made destination. Only the raw
+		// config keeps omitted (null) apart from []. Plans still can't show a switch
+		// between omitted and [], so that switch only reaches the API with another
+		// change. Remove this once the provider moves to terraform-plugin-framework,
+		// whose types.List keeps null and empty apart.
+		if cm.APIType == "HTTP" && cm.Version == 2 {
+			c = destinations.HTTPV2OverrideConfig(c.(map[string]interface{}), d.GetRawConfig())
+		}
 		state, err := json.Marshal(c)
 		if err != nil {
 			return err
