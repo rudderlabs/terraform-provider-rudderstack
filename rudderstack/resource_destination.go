@@ -208,6 +208,9 @@ func resourceDestinationImportState(cm configs.ConfigMeta) schema.StateContextFu
 				}
 			}
 		}
+		if d.Id() == "" {
+			return nil, fmt.Errorf("could not import destination: destination not found")
+		}
 		return []*schema.ResourceData{d}, nil
 	}
 }

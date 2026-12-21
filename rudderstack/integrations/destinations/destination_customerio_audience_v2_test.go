@@ -66,7 +66,7 @@ func TestDestinationResourceCustomerioAudienceV2(t *testing.T) {
 // exists; plan-only runs keep the placeholder and call no API. Create and update share one account id
 // because the workspace holds a single seeded account.
 func TestAccDestinationCustomerioAudienceV2(t *testing.T) {
-	acc.AccAssertAccountDestination(t, "customerio_audience_v2", "customerio_audience", customerioAudienceV2TestConfigs)
+	acc.AccAssertOAuthDestinationWithAccountType(t, "customerio_audience_v2", "customerio_audience", customerioAudienceV2TestConfigs)
 }
 
 func TestCustomerioAudienceV2ConfigValidation(t *testing.T) {

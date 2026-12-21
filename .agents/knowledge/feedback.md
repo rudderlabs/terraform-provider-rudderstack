@@ -46,3 +46,8 @@
 ## SDK-7364 — Google Ads URL validation diagnostics
 
 - For Google Ads `sdk_base_url`, make invalid URL format errors human-readable rather than exposing the upstream API regex. Preserve the separate 500-Unicode-code-point limit diagnostic and API-matching format validation.
+
+## INT-7758 — Zendesk v2 shared import review guidance
+
+- Reuse the generic `resourceDestinationRead` type/version check for Zendesk v2, rather than introducing Zendesk-specific read/import branches or a separate importing reader. An omitted remote version (`0`) remains tolerated for all destinations; do not impose a stricter Zendesk v2-only import rule.
+- If changing import handling so a missing destination ID returns an error, document that this changes behavior for every destination, not just Zendesk v2.
