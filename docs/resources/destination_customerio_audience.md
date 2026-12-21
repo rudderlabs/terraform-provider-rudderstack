@@ -11,7 +11,8 @@ This resource represents a Customer.io Audience destination. For more informatio
 https://www.rudderstack.com/docs/destinations/customerio-audience/
 
 This resource manages the version 1 definition, which takes inline credentials. A destination that links a
-RudderStack account uses the `rudderstack_destination_customerio_audience_v2` resource instead.
+RudderStack account uses the `rudderstack_destination_customerio_audience_v2` resource instead. Importing a
+version 2 ID into this resource is rejected.
 
 ## Example Usage
 
