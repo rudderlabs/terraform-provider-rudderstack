@@ -1,0 +1,15 @@
+# Seeds the account that TestAccDestinationCustomerioAudienceV2 links through rudder_account_id.
+# The credentials are placeholders: the control plane stores them without calling Customer.io.
+version: rudder/v1
+kind: account
+metadata:
+  name: tf-acc-customerio-audience
+spec:
+  id: tf-acc-customerio-audience
+  name: tf-acc Customer.io Audience
+  account_definition_name: DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY
+  config:
+    siteId: tf-acc-placeholder-site-id
+    region: US
+    apiKey: tf-acc-placeholder-api-key
+    appApiKey: tf-acc-placeholder-app-api-key
