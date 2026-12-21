@@ -166,6 +166,32 @@ jobs:
         with:
           terraform_wrapper: false
 
+      - name: Seed the Customer.io Audience account
+        # The v2 resource links an account that this provider cannot create, so
+        # rudder-cli creates it. The apply is declarative: later runs find the
+        # account already there.
+        if: matrix.destination == 'customerio_audience_v2'
+        env:
+          RUDDERSTACK_ACCESS_TOKEN: ${{ secrets.RUDDERSTACK_ACC_TEST_TOKEN }}
+          RUDDERSTACK_API_URL: ${{ vars.RUDDERSTACK_ACC_TEST_API_URL }}
+          RUDDER_CLI_VERSION: "2.2.0"
+          RUDDER_CLI_SHA256: e50fb2e3a0671bfa0ecacafd8e23f81bb01e8700b4634522561d5fc0b5e2e2c8
+        run: |
+          curl -fsSL -o rudder-cli.tar.gz \
+            "https://github.com/rudderlabs/rudder-iac/releases/download/v${RUDDER_CLI_VERSION}/rudder-cli_Linux_x86_64.tar.gz"
+          echo "${RUDDER_CLI_SHA256}  rudder-cli.tar.gz" | sha256sum -c -
+          tar -xzf rudder-cli.tar.gz -C "$RUNNER_TEMP" rudder-cli
+
+          PROJECT=.github/e2e/customerio-audience-account
+          # apply deletes CLI-managed resources that the project does not declare,
+          # so refuse to run if the plan would delete anything.
+          DELETES=$("$RUNNER_TEMP/rudder-cli" apply -l "$PROJECT" --dry-run --json | jq '.plan.summary.delete')
+          if [ "$DELETES" != "0" ]; then
+            echo "The plan would delete ${DELETES} resource(s) in the test workspace; not applying." >&2
+            exit 1
+          fi
+          "$RUNNER_TEMP/rudder-cli" apply -l "$PROJECT" --confirm=false
+
       - name: Run E2E CRUD test
         env:
           TF_ACC: "1"

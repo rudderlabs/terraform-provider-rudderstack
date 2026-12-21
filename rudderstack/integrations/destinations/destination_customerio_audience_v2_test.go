@@ -61,7 +61,8 @@ func TestDestinationResourceCustomerioAudienceV2(t *testing.T) {
 
 // The acceptance run swaps __ACCOUNT_ID__ for the oldest "customerio_audience" destination account in
 // the test workspace, so no made-up id reaches the server. The account holds the credentials, which
-// this repo cannot create (it only has a BigQuery account resource). It fails when no such account
+// this repo cannot create (it only has a BigQuery account resource). CI seeds it with rudder-cli from
+// .github/e2e/customerio-audience-account before this test runs. It fails when no such account
 // exists; plan-only runs keep the placeholder and call no API. Create and update share one account id
 // because the workspace holds a single seeded account.
 func TestAccDestinationCustomerioAudienceV2(t *testing.T) {
