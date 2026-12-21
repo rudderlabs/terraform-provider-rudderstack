@@ -176,7 +176,12 @@ jobs:
           RUDDERSTACK_API_URL: ${{ vars.RUDDERSTACK_ACC_TEST_API_URL }}
           RUDDER_CLI_VERSION: "2.2.0"
           RUDDER_CLI_SHA256: e50fb2e3a0671bfa0ecacafd8e23f81bb01e8700b4634522561d5fc0b5e2e2c8
+          DO_NOT_TRACK: "1"
         run: |
+          set -o pipefail
+          # rudder-cli appends /v2 itself; the acceptance helpers strip it too.
+          export RUDDERSTACK_API_URL="${RUDDERSTACK_API_URL%/v2}"
+
           curl -fsSL -o rudder-cli.tar.gz \
             "https://github.com/rudderlabs/rudder-iac/releases/download/v${RUDDER_CLI_VERSION}/rudder-cli_Linux_x86_64.tar.gz"
           echo "${RUDDER_CLI_SHA256}  rudder-cli.tar.gz" | sha256sum -c -
