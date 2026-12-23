@@ -9,20 +9,24 @@ description: |-
 
 This resource manages a Customer.io Audience destination on definition version 2. The destination links a
 RudderStack account through `rudder_account_id`. The account must already exist and must use the
-`DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY` definition. Copy its ID from the RudderStack dashboard, the accounts
-API or rudder-cli. The site ID, region, API key and App API key belong to the account, so this resource has no
-`site_id`, `region`, `api_key` or `app_api_key`. For more information check
+`DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY` definition. The site ID, region, API key and App API key belong to the
+account, so this resource has no `site_id`, `region`, `api_key` or `app_api_key`. For more information check
 https://www.rudderstack.com/docs/destinations/customerio-audience/
 
+This provider has no resource that creates the account. Create it in the RudderStack dashboard or with rudder-cli,
+as described in
+https://www.rudderstack.com/docs/rudder-cli/customerio-audience-v2-migration/#add-the-account-spec. Then copy its
+ID from the dashboard, the accounts API or the output of `rudder-cli workspace accounts list`.
+
 To keep inline credentials, use `rudderstack_destination_customerio_audience` (version 1). Importing a version 1
-ID into this resource is rejected.
+ID into this resource is rejected, and so is importing a version 2 ID into the version 1 resource.
 
 ## Upgrading from `rudderstack_destination_customerio_audience`
 
-The v1 resource is not upgraded automatically. First upgrade the existing destination to version 2 in the
-RudderStack UI or API by linking an account. From then on, plans using the v1 resource fail with a
-definition-version error until it is removed from state. Then remove only the old Terraform state entry (this
-does **not** delete the remote destination):
+The v1 resource is not upgraded automatically. First upgrade the existing destination to version 2 by linking an
+account, with the RudderStack API or with rudder-cli. From then on, plans using the v1 resource fail until it is
+removed from state. The error says that the destination is version 2 and the resource manages version 1. Then
+remove only the old Terraform state entry (this does **not** delete the remote destination):
 
 ```sh
 terraform state rm 'rudderstack_destination_customerio_audience.example'
