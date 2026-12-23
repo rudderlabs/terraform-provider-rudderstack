@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.3.0](https://github.com/rudderlabs/terraform-provider-rudderstack/compare/v5.2.1...v5.3.0) (2026-12-23)
+
+
+### Features
+
+* add customerio_audience version 2 resource (DEX-1330) ([#376](https://github.com/rudderlabs/terraform-provider-rudderstack/issues/376)) ([b748771](https://github.com/rudderlabs/terraform-provider-rudderstack/commit/b748771eab7530f90d67eac68da9926232ba8838))
+* add Zendesk v2 Terraform destination resource ([#367](https://github.com/rudderlabs/terraform-provider-rudderstack/issues/367)) ([59edbd3](https://github.com/rudderlabs/terraform-provider-rudderstack/commit/59edbd355f4bdcb02fa63c6dbbda54968cfde081))
+
+
+### Documentation
+
+* **customerio_audience:** account and upgrade notes for the v2 resource (DEX-1330) ([#378](https://github.com/rudderlabs/terraform-provider-rudderstack/issues/378)) ([d056cab](https://github.com/rudderlabs/terraform-provider-rudderstack/commit/d056cabe8726e92985bca340d80ea94dda07d046))
+* **customerio_audience:** say how to create the v2 account and how to upgrade (DEX-1330) ([d056cab](https://github.com/rudderlabs/terraform-provider-rudderstack/commit/d056cabe8726e92985bca340d80ea94dda07d046))
+
 ## [5.2.1](https://github.com/rudderlabs/terraform-provider-rudderstack/compare/v5.2.0...v5.2.1) (2026-12-18)
 
 
